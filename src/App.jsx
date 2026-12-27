@@ -137,6 +137,23 @@ export default function App() {
     );
   };
 
+  const handleResetZero = () => {
+    setWallet({
+      balance: 0,
+      totalBottles: 0,
+      totalWeightGrams: 0,
+      treesDonated: 0,
+      quizClaimed: false,
+      quizBestScore: 0,
+      transactions: [],
+    });
+    pushToast(
+      'Saldo Direset ke Rp 0',
+      'Mulai setor botol atau kerjakan kuis untuk mengumpulkan saldo baru.',
+      'info'
+    );
+  };
+
   return (
     <div id="top" className="flex min-h-screen flex-col">
       <Navbar
@@ -149,7 +166,7 @@ export default function App() {
         {/* Hero Grid: Video Edukasi + Eco-Wallet Card side-by-side on desktop */}
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-7">
-            <VideoSection />
+            <VideoSection onNotify={pushToast} />
           </div>
           <div className="lg:col-span-5">
             <EcoWalletCard
@@ -214,6 +231,7 @@ export default function App() {
         transactions={wallet.transactions}
         onClose={() => setActiveModal(null)}
         onResetDemo={handleResetDemo}
+        onResetZero={handleResetZero}
       />
 
       <ToastNotification toasts={toasts} onDismiss={dismissToast} />

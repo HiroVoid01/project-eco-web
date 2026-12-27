@@ -9,7 +9,13 @@ import {
 } from 'lucide-react';
 import { formatDateTimeID, formatRupiah, formatWeightKg } from '../utils/formatters';
 
-export default function HistoryModal({ isOpen, transactions, onClose, onResetDemo }) {
+export default function HistoryModal({
+  isOpen,
+  transactions,
+  onClose,
+  onResetDemo,
+  onResetZero,
+}) {
   const [filter, setFilter] = useState('all'); // 'all' | 'in' | 'out'
 
   useEffect(() => {
@@ -158,15 +164,24 @@ export default function HistoryModal({ isOpen, transactions, onClose, onResetDem
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-5 py-3.5 sm:px-6">
-          <button
-            type="button"
-            onClick={onResetDemo}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-rose-600"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reset Data Awal
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5 sm:px-6">
+          <div className="flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={onResetDemo}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-emerald-700"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset Data Awal
+            </button>
+            <button
+              type="button"
+              onClick={onResetZero}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-rose-600"
+            >
+              Mulai dari Rp 0
+            </button>
+          </div>
           <button
             type="button"
             onClick={onClose}
