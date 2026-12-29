@@ -12,7 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { QUIZ_QUESTIONS } from '../data/ecoData';
-import { formatRupiah } from '../utils/formatters';
+import { formatPoints } from '../utils/formatters';
 
 export default function EduQuiz({
   isAuthenticated,
@@ -96,8 +96,8 @@ export default function EduQuiz({
                 Kuis Singkat Edukasi EcoBottle
               </h2>
               <p className="mt-0.5 text-xs text-slate-600 sm:text-sm">
-                Jawab 3 pertanyaan seputar pilah botol plastik dan raih bonus saldo hingga{' '}
-                <strong className="font-bold text-emerald-700">Rp 1.500</strong>!
+                Jawab 3 pertanyaan seputar pilah botol plastik dan raih bonus hingga{' '}
+                <strong className="font-bold text-emerald-700">1.500 Poin</strong>!
               </p>
             </div>
           </div>
@@ -111,7 +111,7 @@ export default function EduQuiz({
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">
                 <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-                +Rp 500 / jawaban benar
+                +500 Poin / jawaban benar
               </span>
             )}
           </div>
@@ -135,12 +135,12 @@ export default function EduQuiz({
 
             <p className="mt-2 text-sm text-slate-600">
               {!isAuthenticated
-                ? 'Masuk atau daftar akun EcoBottle terlebih dahulu untuk menyimpan skor dan mengklaim bonus saldo ke database.'
+                ? 'Masuk atau daftar akun EcoBottle terlebih dahulu untuk menyimpan skor dan mengklaim bonus poin ke database.'
                 : justClaimedAmount > 0
-                  ? `Selamat! Bonus saldo sebesar ${formatRupiah(justClaimedAmount)} telah tersimpan di Eco-Wallet kamu.`
+                  ? `Selamat! Bonus sebesar ${formatPoints(justClaimedAmount)} telah tersimpan di Eco-Wallet kamu.`
                   : quizClaimed
                     ? 'Kamu menyelesaikan mode latihan. Pengetahuan daur ulangmu makin tajam!'
-                    : 'Belum ada jawaban yang tepat kali ini. Yuk coba lagi untuk mendapatkan bonus saldo!'}
+                    : 'Belum ada jawaban yang tepat kali ini. Yuk coba lagi untuk mendapatkan bonus poin!'}
             </p>
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">

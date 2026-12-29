@@ -11,7 +11,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { formatRupiah } from '../utils/formatters';
+import { formatPoints } from '../utils/formatters';
 
 const NAV_LINKS = [
   { href: '#video-edukasi', label: 'Video Edukasi' },
@@ -79,7 +79,7 @@ export default function Navbar({
                 title={`Akun: ${user.name} (${user.email})`}
               >
                 <Wallet className="h-4 w-4 text-emerald-600" />
-                <span className="tabular-nums">{formatRupiah(balance)}</span>
+                <span className="tabular-nums">{formatPoints(balance)}</span>
               </button>
 
               <button
@@ -185,7 +185,7 @@ export default function Navbar({
                     className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800"
                   >
                     <Wallet className="h-4 w-4 text-emerald-600" />
-                    <span className="tabular-nums">{formatRupiah(balance)}</span>
+                    <span className="tabular-nums">{formatPoints(balance)}</span>
                   </button>
                   <button
                     type="button"

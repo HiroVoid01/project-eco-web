@@ -5,13 +5,16 @@ import {
   Award,
   History,
   Loader2,
+  QrCode,
   RotateCcw,
   X,
 } from 'lucide-react';
-import { formatDateTimeID, formatRupiah, formatWeightKg } from '../utils/formatters';
+import { formatDateTimeID, formatPoints, formatWeightKg } from '../utils/formatters';
+import QrVoucherCard from './QrVoucherCard';
 
 export default function HistoryModal({ isOpen, transactions, onClose, onResetZero }) {
   const [filter, setFilter] = useState('all'); // 'all' | 'in' | 'out'
+  const [expandedQrTxId, setExpandedQrTxId] = useState(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [resetting, setResetting] = useState(false);
 
@@ -20,6 +23,7 @@ export default function HistoryModal({ isOpen, transactions, onClose, onResetZer
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         setConfirmingReset(false);
+        setExpandedQrTxId(null);
         onClose();
       }
     };
@@ -37,6 +41,7 @@ export default function HistoryModal({ isOpen, transactions, onClose, onResetZer
 
   const handleClose = () => {
     setConfirmingReset(false);
+    setExpandedQrTxId(null);
     onClose();
   };
 
@@ -49,6 +54,7 @@ export default function HistoryModal({ isOpen, transactions, onClose, onResetZer
     try {
       await onResetZero();
       setConfirmingReset(false);
+      setExpandedQrTxId(null);
     } finally {
       setResetting(false);
     }
@@ -73,10 +79,10 @@ export default function HistoryModal({ isOpen, transactions, onClose, onResetZer
             </div>
             <div>
               <h2 id="history-modal-title" className="text-lg font-extrabold text-slate-900">
-                Riwayat Transaksi Eco-Wallet
+                Riwayat Transaksi Poin
               </h2>
               <p className="text-xs text-slate-500">
-                Catatan database untuk setoran botol, bonus kuis, dan penukaran saldo akun Anda.
+                Catatan database setoran botol, bonus kuis, dan QR code penukaran poin.
               </p>
             </div>
           </div>
@@ -129,54 +135,79 @@ export default function HistoryModal({ isOpen, transactions, onClose, onResetZer
             filtered.map((tx) => {
               const isIncoming = tx.amount >= 0;
               const isQuiz = tx.type === 'quiz';
+              const hasQr = tx.type === 'redeem' && Boolean(tx.voucherCode);
+              const isQrExpanded = expandedQrTxId === tx.id;
 
               return (
                 <div
                   key={tx.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/65 p-3.5 transition-colors hover:bg-emerald-50/35"
+                  className="rounded-2xl border border-slate-100 bg-slate-50/65 p-3.5 transition-colors hover:bg-emerald-50/35"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                        isQuiz
-                          ? 'bg-teal-100 text-teal-700'
-                          : isIncoming
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-amber-100 text-amber-700'
-                      }`}
-                    >
-                      {isQuiz ? (
-                        <Award className="h-5 w-5" />
-                      ) : isIncoming ? (
-                        <ArrowDownLeft className="h-5 w-5" />
-                      ) : (
-                        <ArrowUpRight className="h-5 w-5" />
-                      )}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                          isQuiz
+                            ? 'bg-teal-100 text-teal-700'
+                            : isIncoming
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-amber-100 text-amber-700'
+                        }`}
+                      >
+                        {isQuiz ? (
+                          <Award className="h-5 w-5" />
+                        ) : isIncoming ? (
+                          <ArrowDownLeft className="h-5 w-5" />
+                        ) : (
+                          <ArrowUpRight className="h-5 w-5" />
+                        )}
+                      </span>
 
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900">{tx.title}</p>
-                      <p className="text-xs text-slate-500">{tx.detail}</p>
-                      <p className="mt-0.5 text-[11px] font-medium text-slate-400">
-                        {formatDateTimeID(tx.date)}
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900">{tx.title}</p>
+                        <p className="text-xs text-slate-500">{tx.detail}</p>
+                        <p className="mt-0.5 text-[11px] font-medium text-slate-400">
+                          {formatDateTimeID(tx.date)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="text-right">
+                      <p
+                        className={`text-sm font-extrabold tabular-nums ${
+                          isIncoming ? 'text-emerald-600' : 'text-slate-800'
+                        }`}
+                      >
+                        {isIncoming ? `+${formatPoints(tx.amount)}` : formatPoints(tx.amount)}
                       </p>
+                      {tx.bottles > 0 && (
+                        <p className="mt-0.5 text-[11px] font-semibold text-slate-500 tabular-nums">
+                          +{tx.bottles} pcs · {formatWeightKg(tx.weightGrams)}
+                        </p>
+                      )}
+                      {hasQr && (
+                        <button
+                          type="button"
+                          onClick={() => setExpandedQrTxId(isQrExpanded ? null : tx.id)}
+                          className="mt-1.5 inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50"
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          {isQrExpanded ? 'Tutup QR' : 'Lihat QR'}
+                        </button>
+                      )}
                     </div>
                   </div>
 
-                  <div className="text-right">
-                    <p
-                      className={`text-sm font-extrabold tabular-nums ${
-                        isIncoming ? 'text-emerald-600' : 'text-slate-800'
-                      }`}
-                    >
-                      {isIncoming ? `+${formatRupiah(tx.amount)}` : formatRupiah(tx.amount)}
-                    </p>
-                    {tx.bottles > 0 && (
-                      <p className="mt-0.5 text-[11px] font-semibold text-slate-500 tabular-nums">
-                        +{tx.bottles} pcs · {formatWeightKg(tx.weightGrams)}
-                      </p>
-                    )}
-                  </div>
+                  {isQrExpanded && hasQr && (
+                    <div className="mt-3 border-t border-slate-200/70 pt-3">
+                      <QrVoucherCard
+                        code={tx.voucherCode}
+                        title={tx.title}
+                        points={Math.abs(tx.amount)}
+                        detail={tx.detail}
+                      />
+                    </div>
+                  )}
                 </div>
               );
             })
@@ -201,7 +232,7 @@ export default function HistoryModal({ isOpen, transactions, onClose, onResetZer
               ) : (
                 <RotateCcw className="h-3.5 w-3.5" />
               )}
-              {confirmingReset ? 'Konfirmasi Reset Rp 0?' : 'Reset Saldo ke Rp 0'}
+              {confirmingReset ? 'Konfirmasi Reset 0 Poin?' : 'Reset Poin ke 0'}
             </button>
             {confirmingReset && !resetting && (
               <button

@@ -68,9 +68,17 @@ export default async function handler(req, res) {
 
     if (!result.length) {
       return sendJson(res, 409, {
-        error: 'Saldo Eco-Wallet Anda tidak mencukupi untuk penukaran ini.',
+        error: 'Poin Eco-Wallet Anda tidak mencukupi untuk penukaran ini.',
       });
     }
+
+    const qrPayload = JSON.stringify({
+      app: 'EcoBottle',
+      kode: code,
+      reward: option.title,
+      poin: option.cost,
+      info: detail,
+    });
 
     const wallet = await getWalletSnapshot(sql, user.id);
     return sendJson(res, 200, {
@@ -79,6 +87,7 @@ export default async function handler(req, res) {
         cost: option.cost,
         code,
         detail,
+        qrPayload,
       },
       wallet,
     });

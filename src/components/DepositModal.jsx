@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { BOTTLE_TYPES, DROPBOX_STATIONS } from '../data/ecoData';
-import { formatRupiah, formatWeightKg } from '../utils/formatters';
+import { formatPoints, formatWeightKg } from '../utils/formatters';
 
 export default function DepositModal({ isOpen, onClose, onSubmitDeposit }) {
   const [mode, setMode] = useState('manual'); // 'manual' | 'scan'
@@ -269,7 +269,7 @@ export default function DepositModal({ isOpen, onClose, onSubmitDeposit }) {
                       </span>
                     </div>
                     <p className="mt-1 text-sm font-extrabold text-emerald-600 tabular-nums">
-                      {formatRupiah(bottle.reward)}
+                      {formatPoints(bottle.reward)}
                       <span className="text-[11px] font-medium text-slate-500"> /pcs</span>
                     </p>
                     <p className="mt-1 text-[11px] text-slate-500">~{bottle.weightGrams}g PET</p>
@@ -348,9 +348,9 @@ export default function DepositModal({ isOpen, onClose, onSubmitDeposit }) {
           {/* Summary Box */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-emerald-50 p-4">
             <div>
-              <p className="text-xs font-semibold text-emerald-800">Estimasi Tambahan Saldo</p>
+              <p className="text-xs font-semibold text-emerald-800">Estimasi Tambahan Poin</p>
               <p className="mt-0.5 text-2xl font-extrabold text-emerald-700 tabular-nums">
-                +{formatRupiah(totalReward)}
+                +{formatPoints(totalReward)}
               </p>
             </div>
             <div className="text-right">

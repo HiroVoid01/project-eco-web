@@ -75,11 +75,11 @@ export const REDEEM_OPTIONS = [
   },
   {
     id: 'ewallet',
-    title: 'Saldo E-Wallet (GoPay / OVO / DANA)',
+    title: 'Tukar ke E-Wallet (GoPay / OVO / DANA)',
     partner: 'Transfer Instan',
     cost: 10000,
     category: 'E-Wallet',
-    description: 'Cairkan saldo Eco-Wallet langsung ke akun dompet digital pilihanmu.',
+    description: 'Konversi poin Eco-Wallet langsung ke akun dompet digital pilihanmu.',
     requiresPhone: true,
     codePrefix: 'ECO-EWL',
   },
@@ -153,14 +153,14 @@ export const EDUCATIONAL_VIDEOS = [
   {
     id: 'vid-circular-economy',
     videoSrc: '/videos/episode-4.mp4',
-    title: 'Ekonomi Sirkular: Ubah Sampah Botol Jadi Saldo Eco-Wallet',
+    title: 'Ekonomi Sirkular: Ubah Sampah Botol Jadi Poin Eco-Wallet',
     category: 'Inovasi Hijau',
     durationSeconds: 16,
     durationLabel: '00:16',
     image: '/images/video-circular-economy.jpg',
     summary:
-      'Mengenal cara kerja Smart Drop-Box dan insentif Eco-Wallet. Bagaimana kontribusi kecil di kampus, taman kota, atau sekolah dapat diubah menjadi saldo digital, voucher belanja, hingga donasi bibit pohon.',
-    highlights: ['Smart Drop-Box', 'Saldo Digital', 'Dampak Terukur'],
+      'Mengenal cara kerja Smart Drop-Box dan insentif poin Eco-Wallet. Bagaimana kontribusi kecil di kampus, taman kota, atau sekolah dapat ditukar menjadi QR voucher belanja, E-Wallet, hingga donasi bibit pohon.',
+    highlights: ['Smart Drop-Box', 'Poin & QR Voucher', 'Dampak Terukur'],
     chapters: [
       { time: 0, label: 'Scan QR Drop-Box' },
       { time: 4, label: 'Konversi Poin' },

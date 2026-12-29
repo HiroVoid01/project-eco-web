@@ -15,7 +15,7 @@ import {
   UserPlus,
   Wallet,
 } from 'lucide-react';
-import { formatDateTimeID, formatRupiah, formatWeightKg } from '../utils/formatters';
+import { formatDateTimeID, formatPoints, formatWeightKg } from '../utils/formatters';
 
 export default function EcoWalletCard({
   user,
@@ -95,14 +95,14 @@ export default function EcoWalletCard({
         {/* Balance Display */}
         <div className="relative mt-5 rounded-2xl bg-gradient-to-br from-emerald-600 via-emerald-500 to-teal-600 p-5 text-white shadow-md shadow-emerald-600/15">
           <div className="flex items-center justify-between text-xs font-semibold text-emerald-50/90">
-            <span>Total Saldo Eco-Wallet</span>
+            <span>Total Poin Eco-Wallet</span>
             <span>{user ? 'Tersinkron Database' : 'Perlu Login'}</span>
           </div>
           <p
             id="wallet-balance-value"
             className="mt-1.5 text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl"
           >
-            {authLoading ? 'Memuat...' : formatRupiah(wallet.balance)}
+            {authLoading ? 'Memuat...' : formatPoints(wallet.balance)}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-emerald-50">
             <span className="inline-flex items-center gap-1 font-medium">
@@ -211,7 +211,7 @@ export default function EcoWalletCard({
                 className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-3 py-3 text-xs font-bold text-emerald-800 transition-all hover:bg-emerald-100 active:scale-[0.98]"
               >
                 <Gift className="h-5 w-5 text-emerald-600" />
-                <span>Tukar Saldo</span>
+                <span>Tukar Poin</span>
               </button>
 
               <button
@@ -291,7 +291,7 @@ export default function EcoWalletCard({
                             isIncoming ? 'text-emerald-600' : 'text-slate-700'
                           }`}
                         >
-                          {isIncoming ? `+${formatRupiah(tx.amount)}` : formatRupiah(tx.amount)}
+                          {isIncoming ? `+${formatPoints(tx.amount)}` : formatPoints(tx.amount)}
                         </span>
                       </div>
                     );

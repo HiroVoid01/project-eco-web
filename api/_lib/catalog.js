@@ -48,7 +48,7 @@ export const REDEEM_CATALOG = {
   },
   ewallet: {
     id: 'ewallet',
-    title: 'Saldo E-Wallet (GoPay / OVO / DANA)',
+    title: 'Tukar ke E-Wallet (GoPay / OVO / DANA)',
     partner: 'Transfer Instan',
     cost: 10000,
     requiresPhone: true,

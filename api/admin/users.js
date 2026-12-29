@@ -30,7 +30,7 @@ export default async function handler(req, res) {
       const note = typeof body.note === 'string' ? body.note.trim().slice(0, 120) : '';
       if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 10000000) {
         return sendJson(res, 400, {
-          error: 'Nominal penyesuaian harus angka bukan nol (maksimal Rp 10.000.000).',
+          error: 'Nominal penyesuaian harus angka bukan nol (maksimal 10.000.000 Poin).',
         });
       }
 
@@ -41,7 +41,7 @@ export default async function handler(req, res) {
       `;
 
       const txType = amount > 0 ? 'deposit' : 'redeem';
-      const title = amount > 0 ? 'Penyesuaian Tambah Saldo (Admin)' : 'Penyesuaian Kurang Saldo (Admin)';
+      const title = amount > 0 ? 'Penyesuaian Tambah Poin (Admin)' : 'Penyesuaian Kurang Poin (Admin)';
       const detail = note ? `Oleh ${admin.name} · ${note}` : `Oleh ${admin.name}`;
 
       const updated = await sql`
@@ -61,11 +61,11 @@ export default async function handler(req, res) {
 
       if (!updated.length) {
         return sendJson(res, 409, {
-          error: 'Penyesuaian gagal karena saldo pengguna tidak boleh kurang dari Rp 0.',
+          error: 'Penyesuaian gagal karena poin pengguna tidak boleh kurang dari 0 Poin.',
         });
       }
 
-      return sendJson(res, 200, { ok: true, message: 'Saldo pengguna berhasil diperbarui.' });
+      return sendJson(res, 200, { ok: true, message: 'Poin pengguna berhasil diperbarui.' });
     }
 
     if (action === 'toggle_role') {
@@ -107,7 +107,7 @@ export default async function handler(req, res) {
           quiz_best_score = 0,
           updated_at = now()
       `;
-      return sendJson(res, 200, { ok: true, message: 'Saldo dan riwayat pengguna direset ke Rp 0.' });
+      return sendJson(res, 200, { ok: true, message: 'Poin dan riwayat pengguna direset ke 0 Poin.' });
     }
 
     if (action === 'delete_user') {

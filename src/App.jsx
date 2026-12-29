@@ -13,7 +13,7 @@ import ToastNotification from './components/ToastNotification';
 import VideoSection from './components/VideoSection';
 import { EMPTY_WALLET_STATE } from './data/ecoData';
 import { apiFetch } from './utils/api';
-import { formatRupiah, formatWeightKg } from './utils/formatters';
+import { formatPoints, formatWeightKg } from './utils/formatters';
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -135,7 +135,7 @@ export default function App() {
     setWallet(data.wallet);
     pushToast(
       'Setor Botol Berhasil!',
-      `+${formatRupiah(data.rewardAmount)} ditambahkan ke database (${data.quantity} botol · ${formatWeightKg(data.weightGrams)}).`
+      `+${formatPoints(data.rewardAmount)} ditambahkan ke database (${data.quantity} botol · ${formatWeightKg(data.weightGrams)}).`
     );
   };
 
@@ -147,8 +147,8 @@ export default function App() {
 
     setWallet(data.wallet);
     pushToast(
-      'Saldo Berhasil Ditukar!',
-      `${data.receipt.title} senilai ${formatRupiah(data.receipt.cost)} tersimpan di riwayat akun.`
+      'Poin Berhasil Ditukar!',
+      `QR voucher ${data.receipt.title} (${formatPoints(data.receipt.cost)}) siap dipindai.`
     );
     return data.receipt;
   };
@@ -163,7 +163,7 @@ export default function App() {
     if (data.bonusAmount > 0) {
       pushToast(
         'Bonus Kuis Diterima!',
-        `Kamu menjawab ${data.score}/${data.totalQuestions} benar dan mendapat +${formatRupiah(data.bonusAmount)} ke Eco-Wallet.`
+        `Kamu menjawab ${data.score}/${data.totalQuestions} benar dan mendapat +${formatPoints(data.bonusAmount)} ke Eco-Wallet.`
       );
     }
     return data;
@@ -173,8 +173,8 @@ export default function App() {
     const data = await apiFetch('/api/wallet/reset', { method: 'POST' });
     setWallet(data.wallet);
     pushToast(
-      'Saldo Direset ke Rp 0',
-      'Seluruh saldo dan riwayat akun Anda pada database telah diatur ulang ke Rp 0.',
+      'Poin Direset ke 0',
+      'Seluruh poin dan riwayat akun Anda pada database telah diatur ulang ke 0 Poin.',
       'info'
     );
   };

@@ -9,14 +9,14 @@ Seluruh data akun, sesi login, saldo Eco-Wallet, riwayat transaksi, dan klaim bo
   - Registrasi (`Daftar Baru`), login (`Masuk`), dan logout (`Keluar`) per pengguna.
   - Kata sandi di-*hash* menggunakan `crypto.scrypt` + *random salt* dan diverifikasi secara aman di server.
   - Sesi disimpan dalam tabel `sessions` di PostgreSQL menggunakan token *opaque* (di-*hash* SHA-256) melalui cookie `HttpOnly` & `SameSite=Lax`.
-- **Eco-Wallet Berbasis Database**:
-  - Setiap akun baru dimulai bersih dari `Rp 0`, `0 pcs`, dan `0,00 kg`.
-  - Saldo, botol terkumpul, estimasi berat plastik terselamatkan (kg), donasi bibit bakau, dan riwayat transaksi diambil langsung dari PostgreSQL.
+- **Eco-Wallet Berbasis Poin & Database**:
+  - Setiap akun baru dimulai bersih dari `0 Poin`, `0 pcs`, dan `0,00 kg`.
+  - Poin, botol terkumpul, estimasi berat plastik terselamatkan (kg), donasi bibit bakau, dan riwayat transaksi diambil langsung dari PostgreSQL.
   - Semua kalkulasi hadiah setor botol, biaya penukaran voucher, dan penilaian kuis dilakukan di sisi server menggunakan query SQL atomik (mencegah manipulasi data dari klien maupun *race condition*).
 - **Pemutar Video Edukasi MP4**: 4 episode animasi edukasi berformat `.mp4` dengan pemutar HTML5 kustom (putar/jeda, *seekbar*, kecepatan `1x`–`1.5x`, lompat bab, dan layar penuh).
-- **Setor Botol Plastik**: Mendukung **Input Manual** maupun simulasi **Scan Kode Drop-Box**, pilihan ukuran botol (`330 ml = Rp 200`, `600 ml = Rp 350`, `1,5 L = Rp 500`).
-- **Tukar Saldo (Redeem)**: Voucher Kantin & Belanja Hijau, Donasi Bibit Bakau, Saldo E-Wallet (`GoPay`, `OVO`, `DANA`, `ShopeePay`), dan Voucher Isi Ulang Tumbler dengan kode voucher yang dibuat server.
-- **Fakta & Panduan Pilah + Kuis Edukasi**: Panduan 3 langkah (*Kosongkan, Remas, Pisahkan Tutup*) serta kuis 3 soal berhadiah bonus `+Rp 500` per jawaban benar (sekali klaim per akun, disimpan di database).
+- **Setor Botol Plastik**: Mendukung **Input Manual** maupun simulasi **Scan Kode Drop-Box**, pilihan ukuran botol (`330 ml = 200 Poin`, `600 ml = 350 Poin`, `1,5 L = 500 Poin`).
+- **Tukar Poin dengan QR Code Voucher**: Voucher Kantin & Belanja Hijau (`5.000 Poin`), Donasi Bibit Bakau (`7.500 Poin`), Tukar ke E-Wallet (`10.000 Poin`), dan Voucher Isi Ulang Tumbler (`15.000 Poin`). Setiap penukaran menghasilkan **QR Code** yang bisa dipindai, disalin kodenya, diunduh (`.png`), serta dibuka kembali kapan saja di menu **Riwayat**.
+- **Fakta & Panduan Pilah + Kuis Edukasi**: Panduan 3 langkah (*Kosongkan, Remas, Pisahkan Tutup*) serta kuis 3 soal berhadiah bonus `+500 Poin` per jawaban benar (maksimal `1.500 Poin`, sekali klaim per akun).
 
 ## Struktur Database (`db/schema.sql`)
 Tabel dibuat otomatis secara idempoten saat endpoint API pertama kali diakses, atau bisa dijalankan manual melalui `npm run db:migrate`:
@@ -25,21 +25,21 @@ Tabel dibuat otomatis secara idempoten saat endpoint API pertama kali diakses, a
 | --- | --- |
 | `users` | Menyimpan akun pengguna (`id`, `name`, `email` unik, `password_hash`, `role` `user`/`admin`, `created_at`). |
 | `sessions` | Menyimpan sesi login aktif (`token_hash` SHA-256, `user_id`, `expires_at`). |
-| `wallets` | Menyimpan saldo Eco-Wallet, total botol, total berat plastik, donasi bakau, dan status kuis per pengguna. |
-| `transactions` | Mencatat seluruh riwayat masuk/keluar (`deposit`, `redeem`, `quiz`), kode voucher, dan waktu transaksi. |
+| `wallets` | Menyimpan poin Eco-Wallet, total botol, total berat plastik, donasi bakau, dan status kuis per pengguna. |
+| `transactions` | Mencatat seluruh riwayat masuk/keluar (`deposit`, `redeem`, `quiz`), kode voucher QR, dan waktu transaksi. |
 
 ## Daftar Endpoint API (`api/`)
 | Endpoint | Metode | Auth | Deskripsi |
 | --- | --- | --- | --- |
 | `/api/health` | `GET` | Publik | Memeriksa status koneksi ke database PostgreSQL. |
-| `/api/auth/register` | `POST` | Publik | Mendaftarkan akun baru, membuat wallet awal (`Rp 0`), dan memulai sesi. |
+| `/api/auth/register` | `POST` | Publik | Mendaftarkan akun baru, membuat wallet awal (`0 Poin`), dan memulai sesi. |
 | `/api/auth/login` | `POST` | Publik | Login umum & login admin (menggunakan `ADMIN_EMAIL` + `ADMIN_PASSWORD`). |
 | `/api/auth/logout` | `POST` | Opsional | Menghapus sesi dari database dan membersihkan cookie. |
 | `/api/auth/me` | `GET` | Publik | Mengembalikan status login, profil akun (`role`), dan data Eco-Wallet terkini. |
-| `/api/wallet/deposit` | `POST` | Wajib | Mencatat setoran botol plastik (hadiah dihitung di server). |
-| `/api/wallet/redeem` | `POST` | Wajib | Menukar saldo secara atomik dan menghasilkan kode voucher server. |
+| `/api/wallet/deposit` | `POST` | Wajib | Mencatat setoran botol plastik (poin dihitung di server). |
+| `/api/wallet/redeem` | `POST` | Wajib | Menukar poin secara atomik dan menghasilkan kode voucher + payload QR server. |
 | `/api/wallet/quiz` | `POST` | Wajib | Memvalidasi jawaban kuis di server dan memberikan bonus sekali per akun. |
-| `/api/wallet/reset` | `POST` | Wajib | Mereset saldo dan riwayat milik akun yang sedang login ke `Rp 0`. |
+| `/api/wallet/reset` | `POST` | Wajib | Mereset poin dan riwayat milik akun yang sedang login ke `0 Poin`. |
 | `/api/admin/overview` | `GET` | Admin | Statistik global, daftar seluruh akun, dan 100 transaksi terbaru. |
 | `/api/admin/users` | `POST` | Admin | Kelola akun (`adjust_balance`, `toggle_role`, `reset_wallet`, `delete_user`). |
 

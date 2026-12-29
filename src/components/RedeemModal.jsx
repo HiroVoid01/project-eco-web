@@ -3,7 +3,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Coffee,
-  Copy,
   Gift,
   Loader2,
   ShoppingBag,
@@ -12,7 +11,8 @@ import {
   X,
 } from 'lucide-react';
 import { REDEEM_OPTIONS } from '../data/ecoData';
-import { formatRupiah } from '../utils/formatters';
+import { formatPoints } from '../utils/formatters';
+import QrVoucherCard from './QrVoucherCard';
 
 const CATEGORY_ICONS = {
   Voucher: ShoppingBag,
@@ -26,13 +26,11 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
   const [ewalletProvider, setEwalletProvider] = useState('GoPay');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [receipt, setReceipt] = useState(null);
-  const [copied, setCopied] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleClose = () => {
     setReceipt(null);
-    setCopied(false);
     setErrorMsg('');
     onClose();
   };
@@ -42,7 +40,6 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         setReceipt(null);
-        setCopied(false);
         setErrorMsg('');
         onClose();
       }
@@ -75,20 +72,9 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
       });
       setReceipt(serverReceipt);
     } catch (err) {
-      setErrorMsg(err?.message || 'Gagal menukar saldo. Silakan coba lagi.');
+      setErrorMsg(err?.message || 'Gagal menukar poin. Silakan coba lagi.');
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleCopyCode = async () => {
-    if (!receipt?.code) return;
-    try {
-      await navigator.clipboard.writeText(receipt.code);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Clipboard opsional
     }
   };
 
@@ -111,12 +97,12 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
             </div>
             <div>
               <h2 id="redeem-modal-title" className="text-lg font-extrabold text-slate-900">
-                Tukar Saldo Eco-Wallet
+                Tukar Poin Eco-Wallet
               </h2>
               <p className="text-xs text-slate-500">
-                Saldo tersedia:{' '}
+                Poin tersedia:{' '}
                 <strong className="font-extrabold text-emerald-700 tabular-nums">
-                  {formatRupiah(balance)}
+                  {formatPoints(balance)}
                 </strong>
               </p>
             </div>
@@ -125,7 +111,7 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
             type="button"
             id="redeem-close-btn"
             onClick={handleClose}
-            aria-label="Tutup modal tukar saldo"
+            aria-label="Tutup modal tukar poin"
             className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
@@ -133,34 +119,25 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
         </div>
 
         {receipt ? (
-          <div className="mt-6 space-y-4 rounded-2xl border border-emerald-200 bg-[#F0F7F4] p-5 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white shadow-md shadow-emerald-500/25">
-              <CheckCircle2 className="h-8 w-8" />
-            </div>
-            <div>
-              <p className="text-xs font-bold tracking-wider text-emerald-700 uppercase">
-                Penukaran Berhasil
-              </p>
-              <h3 className="mt-1 text-lg font-extrabold text-slate-900">{receipt.title}</h3>
-              <p className="mt-1 text-xs text-slate-600">{receipt.detail}</p>
+          <div className="mt-5 space-y-4 rounded-2xl border border-emerald-200 bg-[#F0F7F4] p-4 sm:p-5">
+            <div className="flex items-center justify-center gap-2 text-emerald-700">
+              <CheckCircle2 className="h-5 w-5" />
+              <span className="text-xs font-extrabold tracking-wider uppercase">
+                Penukaran Berhasil — QR Code Siap Dipindai
+              </span>
             </div>
 
-            <div className="mx-auto flex max-w-xs items-center justify-between rounded-xl border border-emerald-200 bg-white px-4 py-2.5">
-              <span className="font-mono text-sm font-extrabold text-emerald-700">
-                {receipt.code}
-              </span>
-              <button
-                type="button"
-                onClick={handleCopyCode}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                {copied ? 'Tersalin' : 'Salin'}
-              </button>
-            </div>
+            <QrVoucherCard
+              code={receipt.code}
+              title={receipt.title}
+              points={receipt.cost}
+              detail={receipt.detail}
+              qrPayload={receipt.qrPayload}
+            />
 
             <button
               type="button"
+              id="redeem-done-btn"
               onClick={handleClose}
               className="w-full rounded-xl bg-emerald-500 py-3 text-sm font-extrabold text-white hover:bg-emerald-600"
             >
@@ -227,11 +204,11 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
                           affordable ? 'text-emerald-700' : 'text-rose-600'
                         }`}
                       >
-                        {formatRupiah(option.cost)}
+                        {formatPoints(option.cost)}
                       </p>
                       {!affordable && (
                         <p className="mt-0.5 text-[10px] font-semibold text-rose-500">
-                          Saldo kurang
+                          Poin kurang
                         </p>
                       )}
                     </div>
@@ -274,8 +251,8 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
 
             {!canAfford && (
               <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
-                Saldo belum mencukupi. Kamu masih butuh{' '}
-                <strong className="tabular-nums">{formatRupiah(deficit)}</strong> lagi — setor botol
+                Poin belum mencukupi. Kamu masih butuh{' '}
+                <strong className="tabular-nums">{formatPoints(deficit)}</strong> lagi — setor botol
                 atau selesaikan kuis edukasi!
               </p>
             )}
@@ -297,12 +274,12 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
                 {submitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Memproses...
+                    Membuat QR...
                   </>
                 ) : (
                   <>
                     <Gift className="h-4 w-4" />
-                    Tukar ({formatRupiah(selectedOption.cost)})
+                    Tukar ({formatPoints(selectedOption.cost)})
                   </>
                 )}
               </button>

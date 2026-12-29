@@ -1,9 +1,9 @@
-export function formatRupiah(amount) {
+export function formatPoints(amount) {
   const absFormatted = new Intl.NumberFormat('id-ID', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(Math.abs(amount));
-  return amount < 0 ? `-Rp ${absFormatted}` : `Rp ${absFormatted}`;
+  return amount < 0 ? `-${absFormatted} Poin` : `${absFormatted} Poin`;
 }
 
 export function formatWeightKg(grams) {
@@ -33,26 +33,12 @@ export function formatSeconds(totalSeconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-export function generateVoucherCode(prefix = 'ECO') {
-  const digits = Math.floor(1000 + Math.random() * 9000);
-  return `${prefix}-${digits}`;
-}
-
-export function extractYouTubeEmbedUrl(rawUrl) {
-  if (!rawUrl || typeof rawUrl !== 'string') return null;
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return null;
-
-  const patterns = [
-    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{11})/,
-    /^([A-Za-z0-9_-]{11})$/,
-  ];
-
-  for (const regex of patterns) {
-    const match = trimmed.match(regex);
-    if (match?.[1]) {
-      return `https://www.youtube-nocookie.com/embed/${match[1]}?rel=0`;
-    }
-  }
-  return null;
+export function buildVoucherQrPayload({ code, title, points, detail }) {
+  return JSON.stringify({
+    app: 'EcoBottle',
+    kode: code,
+    reward: title,
+    poin: Math.abs(Number(points) || 0),
+    info: detail || '',
+  });
 }
