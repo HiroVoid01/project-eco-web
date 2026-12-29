@@ -1,5 +1,3 @@
-export const STORAGE_KEY = 'ecobottle_wallet_v1';
-
 export const BOTTLE_TYPES = [
   {
     id: 'small',
@@ -259,53 +257,12 @@ export const QUIZ_QUESTIONS = [
   },
 ];
 
-export const INITIAL_WALLET_STATE = {
-  balance: 15000,
-  totalBottles: 55,
-  totalWeightGrams: 1565,
-  treesDonated: 1,
+export const EMPTY_WALLET_STATE = {
+  balance: 0,
+  totalBottles: 0,
+  totalWeightGrams: 0,
+  treesDonated: 0,
   quizClaimed: false,
   quizBestScore: 0,
-  transactions: [
-    {
-      id: 'tx-seed-4',
-      type: 'redeem',
-      title: 'Voucher Kantin & Belanja Hijau',
-      detail: 'Kode: ECO-KNT-4821 · EcoMart Mitra',
-      amount: -5000,
-      bottles: 0,
-      weightGrams: 0,
-      date: '2026-12-26T15:20:00+07:00',
-    },
-    {
-      id: 'tx-seed-3',
-      type: 'deposit',
-      title: 'Setor 20 Botol Besar (1,5 L)',
-      detail: 'Drop-Box Taman Menteng (ECO-JKT-042)',
-      amount: 10000,
-      bottles: 20,
-      weightGrams: 840,
-      date: '2026-12-25T10:15:00+07:00',
-    },
-    {
-      id: 'tx-seed-2',
-      type: 'deposit',
-      title: 'Setor 15 Botol Kecil (330 ml)',
-      detail: 'Input Manual · Kampus Ganesha',
-      amount: 3000,
-      bottles: 15,
-      weightGrams: 225,
-      date: '2026-12-23T16:40:00+07:00',
-    },
-    {
-      id: 'tx-seed-1',
-      type: 'deposit',
-      title: 'Setor 20 Botol Sedang (600 ml)',
-      detail: 'Drop-Box Kampus Ganesha (ECO-BDG-018)',
-      amount: 7000,
-      bottles: 20,
-      weightGrams: 500,
-      date: '2026-12-21T09:05:00+07:00',
-    },
-  ],
+  transactions: [],
 };

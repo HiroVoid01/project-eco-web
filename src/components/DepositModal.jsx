@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   CheckCircle2,
+  Loader2,
   MapPin,
   Minus,
   Plus,
@@ -22,11 +24,16 @@ export default function DepositModal({ isOpen, onClose, onSubmitDeposit }) {
   const [isScanning, setIsScanning] = useState(false);
   const [scanVerified, setScanVerified] = useState(false);
   const [preparedChecked, setPreparedChecked] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
     if (!isOpen) return undefined;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        setErrorMsg('');
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -59,22 +66,24 @@ export default function DepositModal({ isOpen, onClose, onSubmitDeposit }) {
     }, 900);
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    const locationLabel =
-      mode === 'scan'
-        ? `${selectedStation.name} (${customDropBoxCode || selectedStation.code})`
-        : `Input Manual · ${selectedStation.name}`;
-
-    onSubmitDeposit({
-      bottle: selectedBottle,
-      quantity: safeQty,
-      rewardAmount: totalReward,
-      weightGrams: totalWeightGrams,
-      mode,
-      detail: locationLabel,
-    });
-    onClose();
+    if (submitting) return;
+    setErrorMsg('');
+    setSubmitting(true);
+    try {
+      await onSubmitDeposit({
+        bottleId: selectedBottle.id,
+        quantity: safeQty,
+        mode,
+        stationCode: mode === 'scan' ? customDropBoxCode || selectedStation.code : selectedStation.code,
+      });
+      onClose();
+    } catch (err) {
+      setErrorMsg(err?.message || 'Gagal menyimpan setoran botol ke database.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -355,6 +364,16 @@ export default function DepositModal({ isOpen, onClose, onSubmitDeposit }) {
             </div>
           </div>
 
+          {errorMsg && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
           {/* Submit */}
           <div className="flex items-center gap-3 pt-1">
             <button
@@ -367,11 +386,20 @@ export default function DepositModal({ isOpen, onClose, onSubmitDeposit }) {
             <button
               type="submit"
               id="deposit-submit-btn"
-              disabled={!preparedChecked}
+              disabled={!preparedChecked || submitting}
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-extrabold text-white shadow-sm shadow-emerald-500/25 transition-all hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <CheckCircle2 className="h-4 w-4" />
-              Konfirmasi Setor Botol
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Menyimpan...
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  Konfirmasi Setor Botol
+                </>
+              )}
             </button>
           </div>
         </form>

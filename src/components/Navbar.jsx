@@ -1,5 +1,15 @@
 import { useState } from 'react';
-import { Leaf, Menu, PlusCircle, Recycle, Wallet, X } from 'lucide-react';
+import {
+  Leaf,
+  LogIn,
+  LogOut,
+  Menu,
+  PlusCircle,
+  Recycle,
+  UserPlus,
+  Wallet,
+  X,
+} from 'lucide-react';
 import { formatRupiah } from '../utils/formatters';
 
 const NAV_LINKS = [
@@ -9,7 +19,15 @@ const NAV_LINKS = [
   { href: '#kuis-edukasi', label: 'Kuis Edukasi' },
 ];
 
-export default function Navbar({ balance, onOpenDeposit, onOpenHistory }) {
+export default function Navbar({
+  user,
+  balance,
+  authLoading,
+  onOpenAuth,
+  onLogout,
+  onOpenDeposit,
+  onOpenHistory,
+}) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
@@ -34,7 +52,7 @@ export default function Navbar({ balance, onOpenDeposit, onOpenHistory }) {
           </div>
         </a>
 
-        <nav aria-label="Navigasi Utama" className="hidden items-center gap-7 md:flex">
+        <nav aria-label="Navigasi Utama" className="hidden items-center gap-6 lg:flex">
           {NAV_LINKS.map((item) => (
             <a
               key={item.href}
@@ -46,27 +64,67 @@ export default function Navbar({ balance, onOpenDeposit, onOpenHistory }) {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
-          <button
-            type="button"
-            id="nav-wallet-btn"
-            onClick={onOpenHistory}
-            className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
-            title="Lihat Riwayat Eco-Wallet"
-          >
-            <Wallet className="h-4 w-4 text-emerald-600" />
-            <span className="tabular-nums">{formatRupiah(balance)}</span>
-          </button>
+        <div className="hidden items-center gap-2.5 md:flex">
+          {authLoading ? (
+            <div className="h-9 w-36 animate-pulse rounded-xl bg-slate-100" />
+          ) : user ? (
+            <>
+              <button
+                type="button"
+                id="nav-wallet-btn"
+                onClick={onOpenHistory}
+                className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+                title={`Akun: ${user.name} (${user.email})`}
+              >
+                <Wallet className="h-4 w-4 text-emerald-600" />
+                <span className="tabular-nums">{formatRupiah(balance)}</span>
+              </button>
 
-          <button
-            type="button"
-            id="nav-deposit-btn"
-            onClick={onOpenDeposit}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-emerald-500/20 transition-all hover:bg-emerald-600 active:scale-[0.98]"
-          >
-            <PlusCircle className="h-4 w-4" />
-            Setor Botol
-          </button>
+              <button
+                type="button"
+                id="nav-deposit-btn"
+                onClick={onOpenDeposit}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-sm font-semibold text-white shadow-sm shadow-emerald-500/20 transition-all hover:bg-emerald-600 active:scale-[0.98]"
+              >
+                <PlusCircle className="h-4 w-4" />
+                Setor Botol
+              </button>
+
+              <button
+                type="button"
+                id="nav-logout-btn"
+                onClick={onLogout}
+                title="Keluar dari akun"
+                aria-label="Keluar dari akun"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+              >
+                <LogOut className="h-4 w-4" />
+                <span className="hidden lg:inline">Keluar</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                id="nav-login-btn"
+                onClick={() => onOpenAuth('login')}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+              >
+                <LogIn className="h-4 w-4 text-emerald-600" />
+                Masuk
+              </button>
+
+              <button
+                type="button"
+                id="nav-register-btn"
+                onClick={() => onOpenAuth('register')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-emerald-500/20 transition-all hover:bg-emerald-600 active:scale-[0.98]"
+              >
+                <UserPlus className="h-4 w-4" />
+                Daftar
+              </button>
+            </>
+          )}
         </div>
 
         <button
@@ -95,29 +153,75 @@ export default function Navbar({ balance, onOpenDeposit, onOpenHistory }) {
               </a>
             ))}
           </nav>
-          <div className="mt-3 flex items-center gap-2.5 border-t border-slate-100 pt-3">
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onOpenHistory();
-              }}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800"
-            >
-              <Wallet className="h-4 w-4 text-emerald-600" />
-              <span className="tabular-nums">{formatRupiah(balance)}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onOpenDeposit();
-              }}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 py-2.5 text-sm font-semibold text-white"
-            >
-              <PlusCircle className="h-4 w-4" />
-              Setor Botol
-            </button>
+          <div className="mt-3 space-y-2.5 border-t border-slate-100 pt-3">
+            {user ? (
+              <>
+                <div className="flex items-center justify-between px-1 text-xs">
+                  <span className="font-bold text-slate-800">{user.name}</span>
+                  <span className="truncate text-slate-500">{user.email}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenHistory();
+                    }}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800"
+                  >
+                    <Wallet className="h-4 w-4 text-emerald-600" />
+                    <span className="tabular-nums">{formatRupiah(balance)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenDeposit();
+                    }}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 py-2.5 text-sm font-semibold text-white"
+                  >
+                    <PlusCircle className="h-4 w-4" />
+                    Setor Botol
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onLogout();
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Keluar dari Akun
+                </button>
+              </>
+            ) : (
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenAuth('login');
+                  }}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800"
+                >
+                  <LogIn className="h-4 w-4 text-emerald-600" />
+                  Masuk
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenAuth('register');
+                  }}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2.5 text-sm font-semibold text-white"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  Daftar
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import {
+  AlertCircle,
   Award,
   CheckCircle2,
   ChevronRight,
   HelpCircle,
+  Loader2,
+  LogIn,
   RotateCcw,
   Sparkles,
   XCircle,
@@ -11,14 +14,21 @@ import {
 import { QUIZ_QUESTIONS } from '../data/ecoData';
 import { formatRupiah } from '../utils/formatters';
 
-const BONUS_PER_CORRECT = 500;
-
-export default function EduQuiz({ quizClaimed, quizBestScore, onClaimQuizReward }) {
+export default function EduQuiz({
+  isAuthenticated,
+  quizClaimed,
+  quizBestScore,
+  onOpenAuth,
+  onSubmitQuiz,
+}) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState(null);
+  const [answers, setAnswers] = useState([]);
   const [correctCount, setCorrectCount] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [justClaimedAmount, setJustClaimedAmount] = useState(0);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const currentQuestion = QUIZ_QUESTIONS[currentIndex];
   const hasAnswered = selectedOption !== null;
@@ -27,35 +37,50 @@ export default function EduQuiz({ quizClaimed, quizBestScore, onClaimQuizReward 
   const handleSelectAnswer = (optionIndex) => {
     if (hasAnswered) return;
     setSelectedOption(optionIndex);
+    setAnswers((prev) => {
+      const next = [...prev];
+      next[currentIndex] = optionIndex;
+      return next;
+    });
     if (optionIndex === currentQuestion.correctIndex) {
       setCorrectCount((prev) => prev + 1);
     }
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (currentIndex + 1 < QUIZ_QUESTIONS.length) {
       setCurrentIndex((prev) => prev + 1);
       setSelectedOption(null);
-    } else {
+      return;
+    }
+
+    setErrorMsg('');
+    if (!isAuthenticated) {
       setIsFinished(true);
-      const earned = correctCount * BONUS_PER_CORRECT;
-      if (!quizClaimed && earned > 0) {
-        setJustClaimedAmount(earned);
-        onClaimQuizReward({
-          score: correctCount,
-          totalQuestions: QUIZ_QUESTIONS.length,
-          bonusAmount: earned,
-        });
-      }
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const result = await onSubmitQuiz(answers);
+      setJustClaimedAmount(result?.bonusAmount || 0);
+      setIsFinished(true);
+    } catch (err) {
+      setErrorMsg(err?.message || 'Gagal menyimpan hasil kuis ke database.');
+      setIsFinished(true);
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleRestart = () => {
     setCurrentIndex(0);
     setSelectedOption(null);
+    setAnswers([]);
     setCorrectCount(0);
     setIsFinished(false);
     setJustClaimedAmount(0);
+    setErrorMsg('');
   };
 
   return (
@@ -78,7 +103,7 @@ export default function EduQuiz({ quizClaimed, quizBestScore, onClaimQuizReward 
           </div>
 
           <div className="flex items-center gap-2 self-start sm:self-center">
-            {quizClaimed ? (
+            {isAuthenticated && quizClaimed ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800">
                 <Award className="h-4 w-4 text-emerald-600" />
                 Bonus Sudah Diklaim (Skor Terbaik {quizBestScore}/{QUIZ_QUESTIONS.length})
@@ -100,23 +125,49 @@ export default function EduQuiz({ quizClaimed, quizBestScore, onClaimQuizReward 
             <h3 className="mt-4 text-2xl font-extrabold text-slate-900">
               Skor Kamu: {correctCount} dari {QUIZ_QUESTIONS.length} Benar!
             </h3>
+
+            {errorMsg && (
+              <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
             <p className="mt-2 text-sm text-slate-600">
-              {justClaimedAmount > 0
-                ? `Selamat! Bonus saldo sebesar ${formatRupiah(justClaimedAmount)} telah ditambahkan ke Eco-Wallet kamu.`
-                : quizClaimed
-                  ? 'Kamu menyelesaikan mode latihan. Pengetahuan daur ulangmu makin tajam!'
-                  : 'Belum ada jawaban yang tepat kali ini. Yuk coba lagi untuk mendapatkan bonus saldo!'}
+              {!isAuthenticated
+                ? 'Masuk atau daftar akun EcoBottle terlebih dahulu untuk menyimpan skor dan mengklaim bonus saldo ke database.'
+                : justClaimedAmount > 0
+                  ? `Selamat! Bonus saldo sebesar ${formatRupiah(justClaimedAmount)} telah tersimpan di Eco-Wallet kamu.`
+                  : quizClaimed
+                    ? 'Kamu menyelesaikan mode latihan. Pengetahuan daur ulangmu makin tajam!'
+                    : 'Belum ada jawaban yang tepat kali ini. Yuk coba lagi untuk mendapatkan bonus saldo!'}
             </p>
 
-            <button
-              type="button"
-              id="quiz-restart-btn"
-              onClick={handleRestart}
-              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-white shadow-sm shadow-emerald-500/20 hover:bg-emerald-600"
-            >
-              <RotateCcw className="h-4 w-4" />
-              {quizClaimed ? 'Mainkan Mode Latihan' : 'Coba Lagi'}
-            </button>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              {!isAuthenticated && (
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('login')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-white shadow-sm shadow-emerald-500/20 hover:bg-emerald-600"
+                >
+                  <LogIn className="h-4 w-4" />
+                  Masuk untuk Klaim Bonus
+                </button>
+              )}
+              <button
+                type="button"
+                id="quiz-restart-btn"
+                onClick={handleRestart}
+                className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold ${
+                  !isAuthenticated
+                    ? 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    : 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/20 hover:bg-emerald-600'
+                }`}
+              >
+                <RotateCcw className="h-4 w-4" />
+                {quizClaimed && isAuthenticated ? 'Mainkan Mode Latihan' : 'Coba Lagi'}
+              </button>
+            </div>
           </div>
         ) : (
           <div className="mt-6 space-y-5">
@@ -205,14 +256,26 @@ export default function EduQuiz({ quizClaimed, quizBestScore, onClaimQuizReward 
                   type="button"
                   id="quiz-next-btn"
                   onClick={handleNext}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-emerald-600"
+                  disabled={submitting}
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-emerald-600 disabled:opacity-60"
                 >
-                  {currentIndex + 1 < QUIZ_QUESTIONS.length
-                    ? 'Lanjut'
-                    : quizClaimed
-                      ? 'Lihat Skor'
-                      : 'Selesai & Klaim Bonus'}
-                  <ChevronRight className="h-4 w-4" />
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Menyimpan...
+                    </>
+                  ) : (
+                    <>
+                      {currentIndex + 1 < QUIZ_QUESTIONS.length
+                        ? 'Lanjut'
+                        : !isAuthenticated
+                          ? 'Lihat Skor'
+                          : quizClaimed
+                            ? 'Lihat Skor'
+                            : 'Selesai & Klaim Bonus'}
+                      <ChevronRight className="h-4 w-4" />
+                    </>
+                  )}
                 </button>
               </div>
             )}

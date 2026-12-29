@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Leaf, Recycle } from 'lucide-react';
+import AuthModal from './components/AuthModal';
 import DepositModal from './components/DepositModal';
 import EcoWalletCard from './components/EcoWalletCard';
 import EduQuiz from './components/EduQuiz';
@@ -9,35 +10,17 @@ import RecyclingFacts from './components/RecyclingFacts';
 import RedeemModal from './components/RedeemModal';
 import ToastNotification from './components/ToastNotification';
 import VideoSection from './components/VideoSection';
-import { INITIAL_WALLET_STATE, STORAGE_KEY } from './data/ecoData';
+import { EMPTY_WALLET_STATE } from './data/ecoData';
+import { apiFetch } from './utils/api';
 import { formatRupiah, formatWeightKg } from './utils/formatters';
 
-function loadInitialWallet() {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_WALLET_STATE;
-    const parsed = JSON.parse(raw);
-    if (typeof parsed?.balance !== 'number' || !Array.isArray(parsed?.transactions)) {
-      return INITIAL_WALLET_STATE;
-    }
-    return parsed;
-  } catch {
-    return INITIAL_WALLET_STATE;
-  }
-}
-
 export default function App() {
-  const [wallet, setWallet] = useState(loadInitialWallet);
-  const [activeModal, setActiveModal] = useState(null); // 'deposit' | 'redeem' | 'history' | null
+  const [user, setUser] = useState(null);
+  const [wallet, setWallet] = useState(EMPTY_WALLET_STATE);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [dbConfigured, setDbConfigured] = useState(true);
+  const [activeModal, setActiveModal] = useState(null); // 'login' | 'register' | 'deposit' | 'redeem' | 'history' | null
   const [toasts, setToasts] = useState([]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(wallet));
-    } catch {
-      // Abaikan jika penyimpanan lokal penuh atau dibatasi
-    }
-  }, [wallet]);
 
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -51,105 +34,123 @@ export default function App() {
     }, 4500);
   }, []);
 
-  const handleDepositSubmit = ({ bottle, quantity, rewardAmount, weightGrams, detail }) => {
-    const newTx = {
-      id: `tx-${Date.now()}`,
-      type: 'deposit',
-      title: `Setor ${quantity} ${bottle.name} (${bottle.size})`,
-      detail,
-      amount: rewardAmount,
-      bottles: quantity,
-      weightGrams,
-      date: new Date().toISOString(),
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await apiFetch('/api/auth/me');
+        if (cancelled) return;
+        setDbConfigured(data?.configured !== false);
+        if (data?.authenticated && data?.user && data?.wallet) {
+          setUser(data.user);
+          setWallet(data.wallet);
+        } else {
+          setUser(null);
+          setWallet(EMPTY_WALLET_STATE);
+        }
+      } catch (err) {
+        if (cancelled) return;
+        if (err?.code === 'DB_NOT_CONFIGURED') {
+          setDbConfigured(false);
+        }
+        setUser(null);
+        setWallet(EMPTY_WALLET_STATE);
+      } finally {
+        if (!cancelled) setAuthLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
     };
+  }, []);
 
-    setWallet((prev) => ({
-      ...prev,
-      balance: prev.balance + rewardAmount,
-      totalBottles: prev.totalBottles + quantity,
-      totalWeightGrams: prev.totalWeightGrams + weightGrams,
-      transactions: [newTx, ...prev.transactions],
-    }));
+  const requireAuthThenOpen = (modalName) => {
+    if (!user) {
+      setActiveModal('login');
+      return;
+    }
+    setActiveModal(modalName);
+  };
 
+  const handleAuthSubmit = async ({ mode, name, email, password }) => {
+    const endpoint = mode === 'register' ? '/api/auth/register' : '/api/auth/login';
+    const payload = mode === 'register' ? { name, email, password } : { email, password };
+    const data = await apiFetch(endpoint, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+
+    setDbConfigured(true);
+    setUser(data.user);
+    setWallet(data.wallet);
+
+    pushToast(
+      mode === 'register' ? 'Akun Berhasil Dibuat!' : 'Berhasil Masuk!',
+      `Selamat datang, ${data.user.name}. Data Eco-Wallet Anda tersinkron dengan database.`
+    );
+  };
+
+  const handleLogout = async () => {
+    try {
+      await apiFetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Tetap bersihkan state UI
+    }
+    setUser(null);
+    setWallet(EMPTY_WALLET_STATE);
+    setActiveModal(null);
+    pushToast('Berhasil Keluar', 'Sesi akun telah ditutup dengan aman.', 'info');
+  };
+
+  const handleDepositSubmit = async ({ bottleId, quantity, mode, stationCode }) => {
+    const data = await apiFetch('/api/wallet/deposit', {
+      method: 'POST',
+      body: JSON.stringify({ bottleId, quantity, mode, stationCode }),
+    });
+
+    setWallet(data.wallet);
     pushToast(
       'Setor Botol Berhasil!',
-      `+${formatRupiah(rewardAmount)} ditambahkan (${quantity} botol · ${formatWeightKg(weightGrams)} plastik terselamatkan).`
+      `+${formatRupiah(data.rewardAmount)} ditambahkan ke database (${data.quantity} botol · ${formatWeightKg(data.weightGrams)}).`
     );
   };
 
-  const handleRedeemConfirm = ({ option, detail }) => {
-    const newTx = {
-      id: `tx-${Date.now()}`,
-      type: 'redeem',
-      title: option.title,
-      detail,
-      amount: -option.cost,
-      bottles: 0,
-      weightGrams: 0,
-      date: new Date().toISOString(),
-    };
+  const handleRedeemConfirm = async ({ optionId, ewalletProvider, phoneNumber }) => {
+    const data = await apiFetch('/api/wallet/redeem', {
+      method: 'POST',
+      body: JSON.stringify({ optionId, ewalletProvider, phoneNumber }),
+    });
 
-    setWallet((prev) => ({
-      ...prev,
-      balance: Math.max(0, prev.balance - option.cost),
-      treesDonated: option.id === 'tree' ? prev.treesDonated + 1 : prev.treesDonated,
-      transactions: [newTx, ...prev.transactions],
-    }));
-
+    setWallet(data.wallet);
     pushToast(
       'Saldo Berhasil Ditukar!',
-      `${option.title} senilai ${formatRupiah(option.cost)} siap digunakan.`
+      `${data.receipt.title} senilai ${formatRupiah(data.receipt.cost)} tersimpan di riwayat akun.`
     );
+    return data.receipt;
   };
 
-  const handleClaimQuizReward = ({ score, totalQuestions, bonusAmount }) => {
-    const newTx = {
-      id: `tx-quiz-${Date.now()}`,
-      type: 'quiz',
-      title: 'Bonus Kuis Edukasi EcoBottle',
-      detail: `Skor ${score}/${totalQuestions} jawaban benar`,
-      amount: bonusAmount,
-      bottles: 0,
-      weightGrams: 0,
-      date: new Date().toISOString(),
-    };
-
-    setWallet((prev) => ({
-      ...prev,
-      balance: prev.balance + bonusAmount,
-      quizClaimed: true,
-      quizBestScore: Math.max(prev.quizBestScore || 0, score),
-      transactions: [newTx, ...prev.transactions],
-    }));
-
-    pushToast(
-      'Bonus Kuis Diterima!',
-      `Kamu menjawab ${score}/${totalQuestions} benar dan mendapat +${formatRupiah(bonusAmount)} ke Eco-Wallet.`
-    );
-  };
-
-  const handleResetDemo = () => {
-    setWallet(INITIAL_WALLET_STATE);
-    pushToast(
-      'Data Demo Dipulihkan',
-      'Saldo, jumlah botol, dan riwayat transaksi telah dikembalikan ke kondisi awal.',
-      'info'
-    );
-  };
-
-  const handleResetZero = () => {
-    setWallet({
-      balance: 0,
-      totalBottles: 0,
-      totalWeightGrams: 0,
-      treesDonated: 0,
-      quizClaimed: false,
-      quizBestScore: 0,
-      transactions: [],
+  const handleSubmitQuiz = async (answers) => {
+    const data = await apiFetch('/api/wallet/quiz', {
+      method: 'POST',
+      body: JSON.stringify({ answers }),
     });
+
+    setWallet(data.wallet);
+    if (data.bonusAmount > 0) {
+      pushToast(
+        'Bonus Kuis Diterima!',
+        `Kamu menjawab ${data.score}/${data.totalQuestions} benar dan mendapat +${formatRupiah(data.bonusAmount)} ke Eco-Wallet.`
+      );
+    }
+    return data;
+  };
+
+  const handleResetZero = async () => {
+    const data = await apiFetch('/api/wallet/reset', { method: 'POST' });
+    setWallet(data.wallet);
     pushToast(
       'Saldo Direset ke Rp 0',
-      'Mulai setor botol atau kerjakan kuis untuk mengumpulkan saldo baru.',
+      'Seluruh saldo dan riwayat akun Anda pada database telah diatur ulang ke Rp 0.',
       'info'
     );
   };
@@ -157,9 +158,13 @@ export default function App() {
   return (
     <div id="top" className="flex min-h-screen flex-col">
       <Navbar
+        user={user}
         balance={wallet.balance}
-        onOpenDeposit={() => setActiveModal('deposit')}
-        onOpenHistory={() => setActiveModal('history')}
+        authLoading={authLoading}
+        onOpenAuth={(mode) => setActiveModal(mode)}
+        onLogout={handleLogout}
+        onOpenDeposit={() => requireAuthThenOpen('deposit')}
+        onOpenHistory={() => requireAuthThenOpen('history')}
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-14 px-4 pt-6 pb-16 sm:px-6 sm:pt-8 lg:space-y-16 lg:px-8">
@@ -170,10 +175,14 @@ export default function App() {
           </div>
           <div className="lg:col-span-5">
             <EcoWalletCard
+              user={user}
               wallet={wallet}
-              onOpenDeposit={() => setActiveModal('deposit')}
-              onOpenRedeem={() => setActiveModal('redeem')}
-              onOpenHistory={() => setActiveModal('history')}
+              authLoading={authLoading}
+              dbConfigured={dbConfigured}
+              onOpenAuth={(mode) => setActiveModal(mode)}
+              onOpenDeposit={() => requireAuthThenOpen('deposit')}
+              onOpenRedeem={() => requireAuthThenOpen('redeem')}
+              onOpenHistory={() => requireAuthThenOpen('history')}
             />
           </div>
         </div>
@@ -183,9 +192,11 @@ export default function App() {
 
         {/* Interactive Quiz */}
         <EduQuiz
+          isAuthenticated={Boolean(user)}
           quizClaimed={wallet.quizClaimed}
           quizBestScore={wallet.quizBestScore}
-          onClaimQuizReward={handleClaimQuizReward}
+          onOpenAuth={(mode) => setActiveModal(mode)}
+          onSubmitQuiz={handleSubmitQuiz}
         />
       </main>
 
@@ -207,12 +218,22 @@ export default function App() {
           </div>
 
           <p className="text-xs font-medium text-slate-500">
-            Data Eco-Wallet tersimpan otomatis di peramban kamu.
+            Data akun &amp; Eco-Wallet tersimpan aman di database PostgreSQL (Neon).
           </p>
         </div>
       </footer>
 
-      {/* Interactive Modals */}
+      {/* Auth Modal */}
+      <AuthModal
+        key={activeModal === 'register' ? 'register' : activeModal === 'login' ? 'login' : 'closed'}
+        isOpen={activeModal === 'login' || activeModal === 'register'}
+        initialMode={activeModal === 'register' ? 'register' : 'login'}
+        dbConfigured={dbConfigured}
+        onClose={() => setActiveModal(null)}
+        onAuthSubmit={handleAuthSubmit}
+      />
+
+      {/* Interactive Wallet Modals */}
       <DepositModal
         isOpen={activeModal === 'deposit'}
         onClose={() => setActiveModal(null)}
@@ -230,7 +251,6 @@ export default function App() {
         isOpen={activeModal === 'history'}
         transactions={wallet.transactions}
         onClose={() => setActiveModal(null)}
-        onResetDemo={handleResetDemo}
         onResetZero={handleResetZero}
       />
 

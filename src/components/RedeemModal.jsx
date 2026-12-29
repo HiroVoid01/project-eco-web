@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   CheckCircle2,
   Coffee,
   Copy,
   Gift,
+  Loader2,
   ShoppingBag,
   Smartphone,
   Sprout,
   X,
 } from 'lucide-react';
 import { REDEEM_OPTIONS } from '../data/ecoData';
-import { formatRupiah, generateVoucherCode } from '../utils/formatters';
+import { formatRupiah } from '../utils/formatters';
 
 const CATEGORY_ICONS = {
   Voucher: ShoppingBag,
@@ -22,13 +24,16 @@ const CATEGORY_ICONS = {
 export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem }) {
   const [selectedId, setSelectedId] = useState(REDEEM_OPTIONS[0].id);
   const [ewalletProvider, setEwalletProvider] = useState('GoPay');
-  const [phoneNumber, setPhoneNumber] = useState('0812-3456-7890');
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [receipt, setReceipt] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const handleClose = () => {
     setReceipt(null);
     setCopied(false);
+    setErrorMsg('');
     onClose();
   };
 
@@ -38,6 +43,7 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
       if (e.key === 'Escape') {
         setReceipt(null);
         setCopied(false);
+        setErrorMsg('');
         onClose();
       }
     };
@@ -55,27 +61,24 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
   const canAfford = balance >= selectedOption.cost;
   const deficit = Math.max(0, selectedOption.cost - balance);
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!canAfford) return;
+    if (!canAfford || submitting) return;
 
-    const generatedCode = generateVoucherCode(selectedOption.codePrefix);
-    const detail = selectedOption.requiresPhone
-      ? `${ewalletProvider} (${phoneNumber}) · Ref: ${generatedCode}`
-      : `Kode: ${generatedCode} · ${selectedOption.partner}`;
-
-    onConfirmRedeem({
-      option: selectedOption,
-      code: generatedCode,
-      detail,
-    });
-
-    setReceipt({
-      title: selectedOption.title,
-      cost: selectedOption.cost,
-      code: generatedCode,
-      detail,
-    });
+    setErrorMsg('');
+    setSubmitting(true);
+    try {
+      const serverReceipt = await onConfirmRedeem({
+        optionId: selectedOption.id,
+        ewalletProvider,
+        phoneNumber,
+      });
+      setReceipt(serverReceipt);
+    } catch (err) {
+      setErrorMsg(err?.message || 'Gagal menukar saldo. Silakan coba lagi.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleCopyCode = async () => {
@@ -166,6 +169,16 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            {errorMsg && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 gap-2.5">
               {REDEEM_OPTIONS.map((option) => {
                 const Icon = CATEGORY_ICONS[option.category] || Gift;
@@ -177,7 +190,10 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
                     key={option.id}
                     type="button"
                     id={`redeem-option-${option.id}`}
-                    onClick={() => setSelectedId(option.id)}
+                    onClick={() => {
+                      setSelectedId(option.id);
+                      setErrorMsg('');
+                    }}
                     className={`flex items-start justify-between gap-3 rounded-2xl border p-3.5 text-left transition-all ${
                       isSelected
                         ? 'border-emerald-500 bg-emerald-50/90 ring-2 ring-emerald-500/20'
@@ -245,6 +261,8 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
                   <input
                     type="tel"
                     required
+                    minLength={8}
+                    maxLength={20}
                     value={phoneNumber}
                     onChange={(e) => setPhoneNumber(e.target.value)}
                     placeholder="08xx-xxxx-xxxx"
@@ -273,11 +291,20 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
               <button
                 type="submit"
                 id="redeem-submit-btn"
-                disabled={!canAfford}
+                disabled={!canAfford || submitting}
                 className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-extrabold text-white shadow-sm shadow-emerald-500/25 transition-all hover:bg-emerald-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
               >
-                <Gift className="h-4 w-4" />
-                Tukar ({formatRupiah(selectedOption.cost)})
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Memproses...
+                  </>
+                ) : (
+                  <>
+                    <Gift className="h-4 w-4" />
+                    Tukar ({formatRupiah(selectedOption.cost)})
+                  </>
+                )}
               </button>
             </div>
           </form>

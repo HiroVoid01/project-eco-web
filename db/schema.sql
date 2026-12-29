@@ -1,0 +1,46 @@
+-- EcoBottle Database Schema (PostgreSQL / Neon Serverless)
+
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_user_expires
+  ON sessions (user_id, expires_at);
+
+CREATE TABLE IF NOT EXISTS wallets (
+  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  balance INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
+  total_bottles INTEGER NOT NULL DEFAULT 0 CHECK (total_bottles >= 0),
+  total_weight_grams INTEGER NOT NULL DEFAULT 0 CHECK (total_weight_grams >= 0),
+  trees_donated INTEGER NOT NULL DEFAULT 0 CHECK (trees_donated >= 0),
+  quiz_claimed BOOLEAN NOT NULL DEFAULT false,
+  quiz_best_score INTEGER NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL CHECK (type IN ('deposit', 'redeem', 'quiz')),
+  title TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  bottles INTEGER NOT NULL DEFAULT 0,
+  weight_grams INTEGER NOT NULL DEFAULT 0,
+  voucher_code TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_transactions_user_created
+  ON transactions (user_id, created_at DESC);

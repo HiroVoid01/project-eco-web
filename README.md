@@ -1,26 +1,77 @@
 # EcoBottle — Edukasi Daur Ulang Botol Plastik & Eco-Wallet
 
-Aplikasi web edukasi lingkungan modern dan interaktif berbahasa Indonesia yang dibangun dengan **React (Vite)**, **Tailwind CSS v4**, dan **Lucide Icons**.
+Aplikasi web edukasi lingkungan modern dan interaktif berbahasa Indonesia yang dibangun dengan **React (Vite)**, **Tailwind CSS v4**, **Lucide Icons**, **Vercel Serverless Functions**, dan **Neon PostgreSQL**.
+
+Seluruh data akun, sesi login, saldo Eco-Wallet, riwayat transaksi, dan klaim bonus kuis disimpan **sepenuhnya di database PostgreSQL** (tidak lagi menggunakan `localStorage` di peramban).
 
 ## Fitur Utama
+- **Sistem Akun & Autentikasi Aman**:
+  - Registrasi (`Daftar Baru`), login (`Masuk`), dan logout (`Keluar`) per pengguna.
+  - Kata sandi di-*hash* menggunakan `crypto.scrypt` + *random salt* dan diverifikasi secara aman di server.
+  - Sesi disimpan dalam tabel `sessions` di PostgreSQL menggunakan token *opaque* (di-*hash* SHA-256) melalui cookie `HttpOnly` & `SameSite=Lax`.
+- **Eco-Wallet Berbasis Database**:
+  - Setiap akun baru dimulai bersih dari `Rp 0`, `0 pcs`, dan `0,00 kg`.
+  - Saldo, botol terkumpul, estimasi berat plastik terselamatkan (kg), donasi bibit bakau, dan riwayat transaksi diambil langsung dari PostgreSQL.
+  - Semua kalkulasi hadiah setor botol, biaya penukaran voucher, dan penilaian kuis dilakukan di sisi server menggunakan query SQL atomik (mencegah manipulasi data dari klien maupun *race condition*).
 - **Pemutar Video Edukasi MP4**: 4 episode animasi edukasi berformat `.mp4` dengan pemutar HTML5 kustom (putar/jeda, *seekbar*, kecepatan `1x`–`1.5x`, lompat bab, dan layar penuh).
-- **Eco-Wallet (Dompet Hijau)**: Menampilkan saldo Rupiah, total botol terkumpul, estimasi berat plastik terselamatkan (kg), estimasi CO₂ dicegah, dan target lencana.
-- **Setor Botol Plastik**: Mendukung **Input Manual** maupun simulasi **Scan Kode Drop-Box**, pilihan ukuran botol (`330 ml = Rp 200`, `600 ml = Rp 350`, `1,5 L = Rp 500`), dan pembaruan saldo otomatis.
-- **Tukar Saldo (Redeem)**: Penukaran saldo menjadi Voucher Kantin & Belanja Hijau, Donasi Bibit Bakau, Saldo E-Wallet, dan Voucher Isi Ulang Tumbler.
-- **Fakta & Panduan Pilah + Kuis Edukasi**: Panduan 3 langkah (*Kosongkan, Remas, Pisahkan Tutup*) serta kuis 3 soal berhadiah saldo bonus ke Eco-Wallet.
-- **Persistensi `localStorage`**: Saldo, riwayat transaksi, dan progres kuis tersimpan otomatis di peramban.
+- **Setor Botol Plastik**: Mendukung **Input Manual** maupun simulasi **Scan Kode Drop-Box**, pilihan ukuran botol (`330 ml = Rp 200`, `600 ml = Rp 350`, `1,5 L = Rp 500`).
+- **Tukar Saldo (Redeem)**: Voucher Kantin & Belanja Hijau, Donasi Bibit Bakau, Saldo E-Wallet (`GoPay`, `OVO`, `DANA`, `ShopeePay`), dan Voucher Isi Ulang Tumbler dengan kode voucher yang dibuat server.
+- **Fakta & Panduan Pilah + Kuis Edukasi**: Panduan 3 langkah (*Kosongkan, Remas, Pisahkan Tutup*) serta kuis 3 soal berhadiah bonus `+Rp 500` per jawaban benar (sekali klaim per akun, disimpan di database).
+
+## Struktur Database (`db/schema.sql`)
+Tabel dibuat otomatis secara idempoten saat endpoint API pertama kali diakses, atau bisa dijalankan manual melalui `npm run db:migrate`:
+
+| Tabel | Fungsi |
+| --- | --- |
+| `users` | Menyimpan akun pengguna (`id`, `name`, `email` unik, `password_hash`, `created_at`). |
+| `sessions` | Menyimpan sesi login aktif (`token_hash` SHA-256, `user_id`, `expires_at`). |
+| `wallets` | Menyimpan saldo Eco-Wallet, total botol, total berat plastik, donasi bakau, dan status kuis per pengguna. |
+| `transactions` | Mencatat seluruh riwayat masuk/keluar (`deposit`, `redeem`, `quiz`), kode voucher, dan waktu transaksi. |
+
+## Daftar Endpoint API (`api/`)
+| Endpoint | Metode | Auth | Deskripsi |
+| --- | --- | --- | --- |
+| `/api/health` | `GET` | Publik | Memeriksa status koneksi ke database PostgreSQL. |
+| `/api/auth/register` | `POST` | Publik | Mendaftarkan akun baru, membuat wallet awal (`Rp 0`), dan memulai sesi. |
+| `/api/auth/login` | `POST` | Publik | Memverifikasi kredensial akun dan membuat cookie sesi. |
+| `/api/auth/logout` | `POST` | Opsional | Menghapus sesi dari database dan membersihkan cookie. |
+| `/api/auth/me` | `GET` | Publik | Mengembalikan status login, profil akun, dan data Eco-Wallet terkini. |
+| `/api/wallet/deposit` | `POST` | Wajib | Mencatat setoran botol plastik (hadiah dihitung di server). |
+| `/api/wallet/redeem` | `POST` | Wajib | Menukar saldo secara atomik dan menghasilkan kode voucher server. |
+| `/api/wallet/quiz` | `POST` | Wajib | Memvalidasi jawaban kuis di server dan memberikan bonus sekali per akun. |
+| `/api/wallet/reset` | `POST` | Wajib | Mereset saldo dan riwayat milik akun yang sedang login ke `Rp 0`. |
+
+## Menghubungkan Database (Neon Postgres) di Vercel
+1. Buka **Vercel Dashboard** → pilih proyek **`project-eco-web`**.
+2. Masuk ke tab **Storage** (atau **Integrations → Neon**) lalu buat/hubungkan database **Neon Postgres** (paket *Free*).
+3. Vercel akan otomatis menambahkan variabel environment **`DATABASE_URL`** ke proyek.
+4. Lakukan **Redeploy** (atau *push* ke branch `main`) agar deployment aktif menggunakan `DATABASE_URL`.
+5. Tabel database (`users`, `sessions`, `wallets`, `transactions`) akan dibuat otomatis saat halaman pertama kali dibuka — atau jalankan `npm run db:migrate` secara manual.
+
+## Menjalankan Secara Lokal
+1. Instal dependensi:
+   ```bash
+   npm install
+   ```
+2. Salin `.env.example` menjadi `.env` dan isi `DATABASE_URL` dengan connection string Neon Postgres Anda:
+   ```bash
+   cp .env.example .env
+   ```
+3. Jalankan migrasi tabel (opsional, karena API juga melakukan inisialisasi otomatis):
+   ```bash
+   npm run db:migrate
+   ```
+4. Jalankan server pengembangan:
+   ```bash
+   npm run dev
+   ```
+   *(Gunakan `npx vercel dev` jika ingin menjalankan endpoint serverless `/api/*` bersamaan dengan frontend Vite di lokal.)*
 
 ## Mengganti Video Edukasi Lewat GitHub
-Tidak ada tombol edit publik di halaman web. Untuk mengganti video edukasi nanti, cukup unggah (*upload/replace*) file `.mp4` Anda langsung ke folder `public/videos/` di repositori GitHub dengan nama file yang sama:
+Tidak ada tombol edit publik di halaman web. Untuk mengganti video edukasi, cukup unggah/timpa file `.mp4` di folder `public/videos/` dengan nama yang sama:
 - `public/videos/episode-1.mp4`
 - `public/videos/episode-2.mp4`
 - `public/videos/episode-3.mp4`
 - `public/videos/episode-4.mp4`
 
-Tampilan dan judul episode juga dapat disesuaikan pada `src/data/ecoData.js`.
-
-## Menjalankan Secara Lokal
-```bash
-npm install
-npm run dev
-```
+Judul, ringkasan, dan bab episode dapat disesuaikan di `src/data/ecoData.js`.

@@ -4,24 +4,24 @@ import {
   ArrowUpRight,
   Award,
   History,
+  Loader2,
   RotateCcw,
   X,
 } from 'lucide-react';
 import { formatDateTimeID, formatRupiah, formatWeightKg } from '../utils/formatters';
 
-export default function HistoryModal({
-  isOpen,
-  transactions,
-  onClose,
-  onResetDemo,
-  onResetZero,
-}) {
+export default function HistoryModal({ isOpen, transactions, onClose, onResetZero }) {
   const [filter, setFilter] = useState('all'); // 'all' | 'in' | 'out'
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return undefined;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        setConfirmingReset(false);
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -35,13 +35,32 @@ export default function HistoryModal({
 
   if (!isOpen) return null;
 
+  const handleClose = () => {
+    setConfirmingReset(false);
+    onClose();
+  };
+
+  const handleReset = async () => {
+    if (!confirmingReset) {
+      setConfirmingReset(true);
+      return;
+    }
+    setResetting(true);
+    try {
+      await onResetZero();
+      setConfirmingReset(false);
+    } finally {
+      setResetting(false);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="history-modal-title"
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
         className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-2xl"
@@ -57,14 +76,14 @@ export default function HistoryModal({
                 Riwayat Transaksi Eco-Wallet
               </h2>
               <p className="text-xs text-slate-500">
-                Catatan lengkap setoran botol, bonus kuis, dan penukaran saldo.
+                Catatan database untuk setoran botol, bonus kuis, dan penukaran saldo akun Anda.
               </p>
             </div>
           </div>
           <button
             type="button"
             id="history-close-btn"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Tutup riwayat transaksi"
             className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
@@ -165,26 +184,38 @@ export default function HistoryModal({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5 sm:px-6">
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={onResetDemo}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-emerald-700"
+              id="history-reset-btn"
+              onClick={handleReset}
+              disabled={resetting}
+              className={`inline-flex items-center gap-1.5 text-xs font-semibold transition-colors ${
+                confirmingReset
+                  ? 'rounded-lg bg-rose-600 px-2.5 py-1.5 text-white hover:bg-rose-700'
+                  : 'text-slate-500 hover:text-rose-600'
+              }`}
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset Data Awal
+              {resetting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <RotateCcw className="h-3.5 w-3.5" />
+              )}
+              {confirmingReset ? 'Konfirmasi Reset Rp 0?' : 'Reset Saldo ke Rp 0'}
             </button>
-            <button
-              type="button"
-              onClick={onResetZero}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-rose-600"
-            >
-              Mulai dari Rp 0
-            </button>
+            {confirmingReset && !resetting && (
+              <button
+                type="button"
+                onClick={() => setConfirmingReset(false)}
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+              >
+                Batal
+              </button>
+            )}
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
           >
             Tutup
