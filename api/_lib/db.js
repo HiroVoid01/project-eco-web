@@ -34,8 +34,13 @@ export async function ensureSchema(sql) {
           name TEXT NOT NULL,
           email TEXT NOT NULL UNIQUE,
           password_hash TEXT NOT NULL,
+          role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
           created_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )
+      `;
+      await sql`
+        ALTER TABLE users
+          ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user'
       `;
       await sql`
         CREATE TABLE IF NOT EXISTS sessions (

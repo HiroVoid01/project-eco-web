@@ -10,6 +10,7 @@ import {
   Milk,
   PlusCircle,
   Scale,
+  ShieldCheck,
   Sprout,
   UserPlus,
   Wallet,
@@ -22,6 +23,7 @@ export default function EcoWalletCard({
   authLoading,
   dbConfigured = true,
   onOpenAuth,
+  onOpenAdmin,
   onOpenDeposit,
   onOpenRedeem,
   onOpenHistory,
@@ -54,12 +56,19 @@ export default function EcoWalletCard({
 
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${
-              user
-                ? 'bg-emerald-100/90 text-emerald-800'
-                : 'bg-slate-100 text-slate-600'
+              user?.role === 'admin'
+                ? 'bg-amber-100 text-amber-800'
+                : user
+                  ? 'bg-emerald-100/90 text-emerald-800'
+                  : 'bg-slate-100 text-slate-600'
             }`}
           >
-            {user ? (
+            {user?.role === 'admin' ? (
+              <>
+                <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
+                Admin
+              </>
+            ) : user ? (
               <>
                 <Leaf className="h-3.5 w-3.5 text-emerald-600" />
                 Aktif
@@ -215,6 +224,18 @@ export default function EcoWalletCard({
                 <span>Riwayat</span>
               </button>
             </div>
+
+            {user.role === 'admin' && (
+              <button
+                type="button"
+                id="wallet-action-admin"
+                onClick={onOpenAdmin}
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-2.5 text-xs font-extrabold text-amber-800 transition-colors hover:bg-amber-100"
+              >
+                <ShieldCheck className="h-4 w-4 text-amber-600" />
+                Buka Panel Administrator
+              </button>
+            )}
 
             {/* Compact Recent Activity Preview */}
             <div className="mt-5 border-t border-slate-100 pt-4">

@@ -1,4 +1,10 @@
-import { createSession, verifyPassword } from '../_lib/auth.js';
+import {
+  createSession,
+  getAdminEmail,
+  hashPassword,
+  verifyPassword,
+  verifySpecialAdminPassword,
+} from '../_lib/auth.js';
 import { getReadySql, getWalletSnapshot } from '../_lib/db.js';
 import { handleApiError, readJsonBody, requireMethod, sendJson } from '../_lib/http.js';
 
@@ -15,16 +21,43 @@ export default async function handler(req, res) {
     }
 
     const sql = await getReadySql();
-    const rows = await sql`
-      SELECT id, name, email, password_hash, created_at
-      FROM users
-      WHERE email = ${email}
-      LIMIT 1
-    `;
+    const adminEmail = getAdminEmail();
+    const isSpecialAdminPass = verifySpecialAdminPassword(password);
 
-    const userRow = rows[0];
-    if (!userRow || !verifyPassword(password, userRow.password_hash)) {
-      return sendJson(res, 401, { error: 'Email atau kata sandi salah.' });
+    let userRow;
+
+    // 1. Login Admin melalui form login umum menggunakan ADMIN_EMAIL + ADMIN_PASSWORD (env var)
+    if (email === adminEmail && isSpecialAdminPass) {
+      const hashedAdminPass = hashPassword(password);
+      const upserted = await sql`
+        INSERT INTO users (name, email, password_hash, role)
+        VALUES ('Administrator EcoBottle', ${adminEmail}, ${hashedAdminPass}, 'admin')
+        ON CONFLICT (email) DO UPDATE SET
+          role = 'admin',
+          password_hash = EXCLUDED.password_hash
+        RETURNING id, name, email, role, created_at
+      `;
+      userRow = upserted[0];
+    } else {
+      // 2. Login normal untuk pengguna umum & akun admin yang sudah ada
+      const rows = await sql`
+        SELECT id, name, email, role, password_hash, created_at
+        FROM users
+        WHERE email = ${email}
+        LIMIT 1
+      `;
+      const existing = rows[0];
+      if (!existing) {
+        return sendJson(res, 401, { error: 'Email atau kata sandi salah.' });
+      }
+
+      const validUserPass = verifyPassword(password, existing.password_hash);
+      const validExistingAdminOverride = existing.role === 'admin' && isSpecialAdminPass;
+
+      if (!validUserPass && !validExistingAdminOverride) {
+        return sendJson(res, 401, { error: 'Email atau kata sandi salah.' });
+      }
+      userRow = existing;
     }
 
     await createSession(req, res, sql, userRow.id);
@@ -35,6 +68,7 @@ export default async function handler(req, res) {
         id: userRow.id,
         name: userRow.name,
         email: userRow.email,
+        role: userRow.role === 'admin' ? 'admin' : 'user',
         createdAt:
           userRow.created_at instanceof Date
             ? userRow.created_at.toISOString()

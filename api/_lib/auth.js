@@ -4,6 +4,24 @@ export const SESSION_COOKIE_NAME = 'ecobottle_session';
 const SESSION_TTL_DAYS = 30;
 const SESSION_TTL_MS = SESSION_TTL_DAYS * 24 * 60 * 60 * 1000;
 
+export function getAdminEmail() {
+  return (process.env.ADMIN_EMAIL || 'admin@ecobottle.id').trim().toLowerCase();
+}
+
+export function isAdminPasswordConfigured() {
+  return Boolean(process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD.length >= 6);
+}
+
+export function verifySpecialAdminPassword(candidatePassword) {
+  const configured = process.env.ADMIN_PASSWORD;
+  if (!configured || typeof candidatePassword !== 'string' || !candidatePassword) {
+    return false;
+  }
+  const a = crypto.createHash('sha256').update(candidatePassword).digest();
+  const b = crypto.createHash('sha256').update(configured).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(password, salt, 64).toString('hex');
@@ -114,7 +132,7 @@ export async function getSessionUser(req, sql) {
 
   const tokenHash = hashSessionToken(rawToken);
   const rows = await sql`
-    SELECT u.id, u.name, u.email, u.created_at
+    SELECT u.id, u.name, u.email, u.role, u.created_at
     FROM sessions s
     INNER JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ${tokenHash} AND s.expires_at > now()
@@ -127,6 +145,7 @@ export async function getSessionUser(req, sql) {
     id: user.id,
     name: user.name,
     email: user.email,
+    role: user.role === 'admin' ? 'admin' : 'user',
     createdAt: user.created_at instanceof Date ? user.created_at.toISOString() : user.created_at,
   };
 }

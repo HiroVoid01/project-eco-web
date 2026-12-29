@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Leaf, Recycle } from 'lucide-react';
+import AdminModal from './components/AdminModal';
 import AuthModal from './components/AuthModal';
 import DepositModal from './components/DepositModal';
 import EcoWalletCard from './components/EcoWalletCard';
@@ -72,6 +73,23 @@ export default function App() {
     setActiveModal(modalName);
   };
 
+  const refreshWallet = async () => {
+    try {
+      const data = await apiFetch('/api/auth/me');
+      if (data?.authenticated && data?.user && data?.wallet) {
+        setUser(data.user);
+        setWallet(data.wallet);
+      }
+    } catch {
+      // Abaikan error refresh pasif
+    }
+  };
+
+  const openAdmin = () => {
+    if (!user || user.role !== 'admin') return;
+    setActiveModal('admin');
+  };
+
   const handleAuthSubmit = async ({ mode, name, email, password }) => {
     const endpoint = mode === 'register' ? '/api/auth/register' : '/api/auth/login';
     const payload = mode === 'register' ? { name, email, password } : { email, password };
@@ -85,8 +103,14 @@ export default function App() {
     setWallet(data.wallet);
 
     pushToast(
-      mode === 'register' ? 'Akun Berhasil Dibuat!' : 'Berhasil Masuk!',
-      `Selamat datang, ${data.user.name}. Data Eco-Wallet Anda tersinkron dengan database.`
+      data.user.role === 'admin'
+        ? 'Berhasil Masuk sebagai Admin!'
+        : mode === 'register'
+          ? 'Akun Berhasil Dibuat!'
+          : 'Berhasil Masuk!',
+      data.user.role === 'admin'
+        ? `Selamat datang, ${data.user.name}. Panel Administrator siap digunakan.`
+        : `Selamat datang, ${data.user.name}. Data Eco-Wallet Anda tersinkron dengan database.`
     );
   };
 
@@ -162,6 +186,7 @@ export default function App() {
         balance={wallet.balance}
         authLoading={authLoading}
         onOpenAuth={(mode) => setActiveModal(mode)}
+        onOpenAdmin={openAdmin}
         onLogout={handleLogout}
         onOpenDeposit={() => requireAuthThenOpen('deposit')}
         onOpenHistory={() => requireAuthThenOpen('history')}
@@ -180,6 +205,7 @@ export default function App() {
               authLoading={authLoading}
               dbConfigured={dbConfigured}
               onOpenAuth={(mode) => setActiveModal(mode)}
+              onOpenAdmin={openAdmin}
               onOpenDeposit={() => requireAuthThenOpen('deposit')}
               onOpenRedeem={() => requireAuthThenOpen('redeem')}
               onOpenHistory={() => requireAuthThenOpen('history')}
@@ -231,6 +257,15 @@ export default function App() {
         dbConfigured={dbConfigured}
         onClose={() => setActiveModal(null)}
         onAuthSubmit={handleAuthSubmit}
+      />
+
+      {/* Admin Modal */}
+      <AdminModal
+        isOpen={activeModal === 'admin' && user?.role === 'admin'}
+        currentUserId={user?.id}
+        onClose={() => setActiveModal(null)}
+        onWalletPossiblyChanged={refreshWallet}
+        onNotify={pushToast}
       />
 
       {/* Interactive Wallet Modals */}

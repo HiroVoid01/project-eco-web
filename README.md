@@ -23,7 +23,7 @@ Tabel dibuat otomatis secara idempoten saat endpoint API pertama kali diakses, a
 
 | Tabel | Fungsi |
 | --- | --- |
-| `users` | Menyimpan akun pengguna (`id`, `name`, `email` unik, `password_hash`, `created_at`). |
+| `users` | Menyimpan akun pengguna (`id`, `name`, `email` unik, `password_hash`, `role` `user`/`admin`, `created_at`). |
 | `sessions` | Menyimpan sesi login aktif (`token_hash` SHA-256, `user_id`, `expires_at`). |
 | `wallets` | Menyimpan saldo Eco-Wallet, total botol, total berat plastik, donasi bakau, dan status kuis per pengguna. |
 | `transactions` | Mencatat seluruh riwayat masuk/keluar (`deposit`, `redeem`, `quiz`), kode voucher, dan waktu transaksi. |
@@ -33,13 +33,27 @@ Tabel dibuat otomatis secara idempoten saat endpoint API pertama kali diakses, a
 | --- | --- | --- | --- |
 | `/api/health` | `GET` | Publik | Memeriksa status koneksi ke database PostgreSQL. |
 | `/api/auth/register` | `POST` | Publik | Mendaftarkan akun baru, membuat wallet awal (`Rp 0`), dan memulai sesi. |
-| `/api/auth/login` | `POST` | Publik | Memverifikasi kredensial akun dan membuat cookie sesi. |
+| `/api/auth/login` | `POST` | Publik | Login umum & login admin (menggunakan `ADMIN_EMAIL` + `ADMIN_PASSWORD`). |
 | `/api/auth/logout` | `POST` | Opsional | Menghapus sesi dari database dan membersihkan cookie. |
-| `/api/auth/me` | `GET` | Publik | Mengembalikan status login, profil akun, dan data Eco-Wallet terkini. |
+| `/api/auth/me` | `GET` | Publik | Mengembalikan status login, profil akun (`role`), dan data Eco-Wallet terkini. |
 | `/api/wallet/deposit` | `POST` | Wajib | Mencatat setoran botol plastik (hadiah dihitung di server). |
 | `/api/wallet/redeem` | `POST` | Wajib | Menukar saldo secara atomik dan menghasilkan kode voucher server. |
 | `/api/wallet/quiz` | `POST` | Wajib | Memvalidasi jawaban kuis di server dan memberikan bonus sekali per akun. |
 | `/api/wallet/reset` | `POST` | Wajib | Mereset saldo dan riwayat milik akun yang sedang login ke `Rp 0`. |
+| `/api/admin/overview` | `GET` | Admin | Statistik global, daftar seluruh akun, dan 100 transaksi terbaru. |
+| `/api/admin/users` | `POST` | Admin | Kelola akun (`adjust_balance`, `toggle_role`, `reset_wallet`, `delete_user`). |
+
+## Mengaktifkan Akses Khusus Admin
+Halaman login admin menggunakan **form "Masuk" yang sama** dengan pengguna umum — pembedanya adalah **email admin** dan **kata sandi khusus** yang disimpan aman sebagai *environment variable* di Vercel (tidak di-*hardcode* di kode sumber).
+
+1. Buka **Vercel Dashboard** → proyek **`project-eco-web`** → **Settings** → **Environment Variables**.
+2. Tambahkan variabel bertipe **Sensitive**:
+   - `ADMIN_PASSWORD` → kata sandi khusus admin Anda (minimal 6 karakter, disarankan kuat & unik).
+   - `ADMIN_EMAIL` *(opsional)* → email khusus admin (jika tidak diisi, default-nya **`admin@ecobottle.id`**).
+3. Lakukan **Redeploy** agar variabel environment aktif.
+4. Masuk melalui tombol **Masuk** di website menggunakan `ADMIN_EMAIL` dan `ADMIN_PASSWORD`. Setelah masuk, tombol **Admin** / **Buka Panel Administrator** otomatis muncul di navbar dan kartu Eco-Wallet.
+
+> **Catatan keamanan:** Email yang ditetapkan sebagai `ADMIN_EMAIL` dicadangkan dan tidak dapat didaftarkan oleh pengguna umum melalui form "Daftar Baru". Kata sandi khusus admin juga tidak dapat digunakan untuk masuk ke akun pengguna biasa (`role = 'user'`).
 
 ## Menghubungkan Database (Neon Postgres) di Vercel
 1. Buka **Vercel Dashboard** → pilih proyek **`project-eco-web`**.

@@ -6,6 +6,7 @@ import {
   Menu,
   PlusCircle,
   Recycle,
+  ShieldCheck,
   UserPlus,
   Wallet,
   X,
@@ -24,6 +25,7 @@ export default function Navbar({
   balance,
   authLoading,
   onOpenAuth,
+  onOpenAdmin,
   onLogout,
   onOpenDeposit,
   onOpenHistory,
@@ -89,6 +91,19 @@ export default function Navbar({
                 <PlusCircle className="h-4 w-4" />
                 Setor Botol
               </button>
+
+              {user.role === 'admin' && (
+                <button
+                  type="button"
+                  id="nav-admin-btn"
+                  onClick={onOpenAdmin}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-800 transition-colors hover:bg-amber-100"
+                  title="Buka Panel Administrator"
+                >
+                  <ShieldCheck className="h-4 w-4 text-amber-600" />
+                  <span className="hidden lg:inline">Admin</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -184,6 +199,19 @@ export default function Navbar({
                     Setor Botol
                   </button>
                 </div>
+                {user.role === 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenAdmin();
+                    }}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                  >
+                    <ShieldCheck className="h-4 w-4 text-amber-600" />
+                    Buka Panel Admin
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {

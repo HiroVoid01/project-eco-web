@@ -1,4 +1,4 @@
-import { createSession, hashPassword } from '../_lib/auth.js';
+import { createSession, getAdminEmail, hashPassword } from '../_lib/auth.js';
 import { getReadySql, getWalletSnapshot } from '../_lib/db.js';
 import { handleApiError, readJsonBody, requireMethod, sendJson } from '../_lib/http.js';
 
@@ -22,6 +22,11 @@ export default async function handler(req, res) {
     if (password.length < 6 || password.length > 128) {
       return sendJson(res, 400, { error: 'Kata sandi minimal 6 karakter.' });
     }
+    if (email === getAdminEmail()) {
+      return sendJson(res, 403, {
+        error: 'Email ini dicadangkan untuk administrator. Gunakan email lain untuk mendaftar.',
+      });
+    }
 
     const sql = await getReadySql();
     const passwordHash = hashPassword(password);
@@ -29,9 +34,9 @@ export default async function handler(req, res) {
     let insertedUser;
     try {
       const rows = await sql`
-        INSERT INTO users (name, email, password_hash)
-        VALUES (${name}, ${email}, ${passwordHash})
-        RETURNING id, name, email, created_at
+        INSERT INTO users (name, email, password_hash, role)
+        VALUES (${name}, ${email}, ${passwordHash}, 'user')
+        RETURNING id, name, email, role, created_at
       `;
       insertedUser = rows[0];
     } catch (err) {
@@ -57,6 +62,7 @@ export default async function handler(req, res) {
         id: insertedUser.id,
         name: insertedUser.name,
         email: insertedUser.email,
+        role: insertedUser.role === 'admin' ? 'admin' : 'user',
         createdAt:
           insertedUser.created_at instanceof Date
             ? insertedUser.created_at.toISOString()
