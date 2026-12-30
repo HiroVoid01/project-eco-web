@@ -1,6 +1,6 @@
-import { getSessionUser } from '../_lib/auth.js';
-import { formatProductRow, getReadySql } from '../_lib/db.js';
-import { handleApiError, readJsonBody, requireMethod, sendJson } from '../_lib/http.js';
+import { getSessionUser } from './auth.js';
+import { formatProductRow, getReadySql } from './db.js';
+import { handleApiError, readJsonBody, requireMethod, sendJson } from './http.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

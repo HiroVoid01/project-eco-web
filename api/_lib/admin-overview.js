@@ -1,6 +1,6 @@
-import { getSessionUser } from '../_lib/auth.js';
-import { getReadySql } from '../_lib/db.js';
-import { handleApiError, requireMethod, sendJson } from '../_lib/http.js';
+import { getSessionUser } from './auth.js';
+import { getReadySql } from './db.js';
+import { handleApiError, requireMethod, sendJson } from './http.js';
 
 export default async function handler(req, res) {
   if (!requireMethod(req, res, 'GET')) return;
