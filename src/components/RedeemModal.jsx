@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  BookOpen,
   CheckCircle2,
   Coffee,
   Gift,
   Loader2,
+  Package,
   ShoppingBag,
   Smartphone,
   Sprout,
   X,
 } from 'lucide-react';
-import { REDEEM_OPTIONS } from '../data/ecoData';
 import { formatPoints } from '../utils/formatters';
 import QrVoucherCard from './QrVoucherCard';
 
@@ -19,10 +20,12 @@ const CATEGORY_ICONS = {
   'Donasi Alam': Sprout,
   'E-Wallet': Smartphone,
   'Gaya Hidup': Coffee,
+  Barang: Package,
+  'Alat Tulis': BookOpen,
 };
 
-export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem }) {
-  const [selectedId, setSelectedId] = useState(REDEEM_OPTIONS[0].id);
+export default function RedeemModal({ isOpen, balance, rewards = [], onClose, onConfirmRedeem }) {
+  const [selectedId, setSelectedId] = useState('');
   const [ewalletProvider, setEwalletProvider] = useState('GoPay');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [receipt, setReceipt] = useState(null);
@@ -49,18 +52,18 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
   }, [isOpen, onClose]);
 
   const selectedOption = useMemo(
-    () => REDEEM_OPTIONS.find((opt) => opt.id === selectedId) || REDEEM_OPTIONS[0],
-    [selectedId]
+    () => rewards.find((opt) => opt.id === selectedId) || rewards[0] || null,
+    [rewards, selectedId]
   );
 
   if (!isOpen) return null;
 
-  const canAfford = balance >= selectedOption.cost;
-  const deficit = Math.max(0, selectedOption.cost - balance);
+  const canAfford = selectedOption ? balance >= selectedOption.cost : false;
+  const deficit = selectedOption ? Math.max(0, selectedOption.cost - balance) : 0;
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!canAfford || submitting) return;
+    if (!selectedOption || !canAfford || submitting) return;
 
     setErrorMsg('');
     setSubmitting(true);
@@ -144,6 +147,24 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
               Selesai
             </button>
           </div>
+        ) : rewards.length === 0 ? (
+          <div className="mt-5 space-y-3 rounded-2xl border border-dashed border-emerald-200 bg-emerald-50/40 p-6 text-center">
+            <Gift className="mx-auto h-10 w-10 text-emerald-400" />
+            <p className="text-sm font-extrabold text-slate-800">
+              Belum Ada Barang / Voucher Tersedia
+            </p>
+            <p className="text-xs text-slate-500">
+              Panitia sekolah belum mengaktifkan daftar penukaran poin saat ini. Silakan cek lagi
+              nanti atau hubungi admin sekolah.
+            </p>
+            <button
+              type="button"
+              onClick={handleClose}
+              className="mt-2 rounded-xl border border-slate-200 bg-white px-5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              Tutup
+            </button>
+          </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             {errorMsg && (
@@ -157,9 +178,9 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
             )}
 
             <div className="grid grid-cols-1 gap-2.5">
-              {REDEEM_OPTIONS.map((option) => {
+              {rewards.map((option) => {
                 const Icon = CATEGORY_ICONS[option.category] || Gift;
-                const isSelected = option.id === selectedOption.id;
+                const isSelected = selectedOption && option.id === selectedOption.id;
                 const affordable = balance >= option.cost;
 
                 return (
@@ -194,7 +215,9 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
                             {option.category}
                           </span>
                         </div>
-                        <p className="mt-0.5 text-xs text-slate-500">{option.description}</p>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {option.description || option.partner || 'Tukarkan poin di Panitia Sekolah'}
+                        </p>
                       </div>
                     </div>
 
@@ -217,7 +240,7 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
               })}
             </div>
 
-            {selectedOption.requiresPhone && (
+            {selectedOption?.requiresPhone && (
               <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 sm:grid-cols-2">
                 <label className="block text-xs font-bold text-slate-700">
                   Penyedia E-Wallet
@@ -249,7 +272,7 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
               </div>
             )}
 
-            {!canAfford && (
+            {selectedOption && !canAfford && (
               <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
                 Poin belum mencukupi. Kamu masih butuh{' '}
                 <strong className="tabular-nums">{formatPoints(deficit)}</strong> lagi — setor botol
@@ -268,7 +291,7 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
               <button
                 type="submit"
                 id="redeem-submit-btn"
-                disabled={!canAfford || submitting}
+                disabled={!selectedOption || !canAfford || submitting}
                 className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-extrabold text-white shadow-sm shadow-emerald-500/25 transition-all hover:bg-emerald-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
               >
                 {submitting ? (
@@ -279,7 +302,7 @@ export default function RedeemModal({ isOpen, balance, onClose, onConfirmRedeem 
                 ) : (
                   <>
                     <Gift className="h-4 w-4" />
-                    Tukar ({formatPoints(selectedOption.cost)})
+                    Tukar ({formatPoints(selectedOption?.cost || 0)})
                   </>
                 )}
               </button>

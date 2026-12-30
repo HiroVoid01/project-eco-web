@@ -19,6 +19,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [wallet, setWallet] = useState(EMPTY_WALLET_STATE);
   const [products, setProducts] = useState([]);
+  const [rewards, setRewards] = useState([]);
   const [authLoading, setAuthLoading] = useState(true);
   const [dbConfigured, setDbConfigured] = useState(true);
   const [activeModal, setActiveModal] = useState(null); // 'login' | 'register' | 'qr' | 'redeem' | 'history' | 'admin' | null
@@ -46,17 +47,28 @@ export default function App() {
     }
   }, []);
 
+  const fetchRewards = useCallback(async () => {
+    try {
+      const data = await apiFetch('/api/rewards');
+      setRewards(Array.isArray(data?.rewards) ? data.rewards : []);
+    } catch {
+      // Abaikan jika DB belum aktif
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [meData, prodData] = await Promise.all([
+        const [meData, prodData, rewardData] = await Promise.all([
           apiFetch('/api/auth/me'),
           apiFetch('/api/products').catch(() => ({ products: [] })),
+          apiFetch('/api/rewards').catch(() => ({ rewards: [] })),
         ]);
         if (cancelled) return;
         setDbConfigured(meData?.configured !== false);
         setProducts(Array.isArray(prodData?.products) ? prodData.products : []);
+        setRewards(Array.isArray(rewardData?.rewards) ? rewardData.rewards : []);
 
         if (meData?.authenticated && meData?.user && meData?.wallet) {
           setUser(meData.user);
@@ -137,6 +149,7 @@ export default function App() {
     setWallet(data.wallet);
     lastBalanceRef.current = data.wallet.balance;
     fetchProducts();
+    fetchRewards();
 
     pushToast(
       data.user.role === 'admin'
@@ -303,12 +316,14 @@ export default function App() {
         onClose={() => setActiveModal(null)}
         onWalletPossiblyChanged={() => syncBalance({ silent: true })}
         onProductsChanged={fetchProducts}
+        onRewardsChanged={fetchRewards}
         onNotify={pushToast}
       />
 
       <RedeemModal
         isOpen={activeModal === 'redeem'}
         balance={wallet.balance}
+        rewards={rewards}
         onClose={() => setActiveModal(null)}
         onConfirmRedeem={handleRedeemConfirm}
       />

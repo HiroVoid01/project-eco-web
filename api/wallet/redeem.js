@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import { getSessionUser } from '../_lib/auth.js';
-import { REDEEM_CATALOG } from '../_lib/catalog.js';
 import { getReadySql, getWalletSnapshot } from '../_lib/db.js';
 import { handleApiError, readJsonBody, requireMethod, sendJson } from '../_lib/http.js';
 
 const ALLOWED_PROVIDERS = new Set(['GoPay', 'OVO', 'DANA', 'ShopeePay']);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function generateCode(prefix) {
   const digits = crypto.randomInt(1000, 10000);
@@ -18,19 +18,33 @@ export default async function handler(req, res) {
     const sql = await getReadySql();
     const user = await getSessionUser(req, sql);
     if (!user) {
-      return sendJson(res, 401, { error: 'Silakan masuk terlebih dahulu untuk menukar saldo.' });
+      return sendJson(res, 401, { error: 'Silakan masuk terlebih dahulu untuk menukar poin.' });
     }
 
     const body = await readJsonBody(req);
-    const option = REDEEM_CATALOG[body.optionId];
-    if (!option) {
+    const optionId = typeof body.optionId === 'string' ? body.optionId.trim() : '';
+    if (!UUID_RE.test(optionId)) {
       return sendJson(res, 400, { error: 'Pilihan penukaran tidak valid.' });
     }
 
-    let detail;
-    const code = generateCode(option.codePrefix);
+    const rewardRows = await sql`
+      SELECT id, title, partner, cost, code_prefix, requires_phone, is_tree_donation, is_active
+      FROM rewards
+      WHERE id = ${optionId} AND is_active = true
+      LIMIT 1
+    `;
+    const option = rewardRows[0];
+    if (!option) {
+      return sendJson(res, 404, {
+        error: 'Hadiah atau voucher sudah tidak tersedia. Silakan muat ulang daftar.',
+      });
+    }
 
-    if (option.requiresPhone) {
+    const cost = Number(option.cost);
+    const code = generateCode(option.code_prefix || 'ECO-VCR');
+    let detail;
+
+    if (option.requires_phone) {
       const provider = ALLOWED_PROVIDERS.has(body.ewalletProvider) ? body.ewalletProvider : 'GoPay';
       const phone = typeof body.phoneNumber === 'string' ? body.phoneNumber.trim() : '';
       if (phone.length < 8 || phone.length > 20) {
@@ -38,10 +52,10 @@ export default async function handler(req, res) {
       }
       detail = `${provider} (${phone}) · Ref: ${code}`;
     } else {
-      detail = `Kode: ${code} · ${option.partner}`;
+      detail = `Kode: ${code} · ${option.partner || 'Kantin / Panitia Sekolah'}`;
     }
 
-    const treeIncrement = option.id === 'tree' ? 1 : 0;
+    const treeIncrement = option.is_tree_donation ? 1 : 0;
 
     await sql`
       INSERT INTO wallets (user_id)
@@ -54,14 +68,14 @@ export default async function handler(req, res) {
       WITH updated AS (
         UPDATE wallets
         SET
-          balance = balance - ${option.cost},
+          balance = balance - ${cost},
           trees_donated = trees_donated + ${treeIncrement},
           updated_at = now()
-        WHERE user_id = ${user.id} AND balance >= ${option.cost}
+        WHERE user_id = ${user.id} AND balance >= ${cost}
         RETURNING user_id
       )
       INSERT INTO transactions (user_id, type, title, detail, amount, bottles, weight_grams, voucher_code)
-      SELECT user_id, 'redeem', ${option.title}, ${detail}, ${-option.cost}, 0, 0, ${code}
+      SELECT user_id, 'redeem', ${option.title}, ${detail}, ${-cost}, 0, 0, ${code}
       FROM updated
       RETURNING id
     `;
@@ -76,7 +90,7 @@ export default async function handler(req, res) {
       app: 'EcoBottle',
       kode: code,
       reward: option.title,
-      poin: option.cost,
+      poin: cost,
       info: detail,
     });
 
@@ -84,7 +98,7 @@ export default async function handler(req, res) {
     return sendJson(res, 200, {
       receipt: {
         title: option.title,
-        cost: option.cost,
+        cost,
         code,
         detail,
         qrPayload,

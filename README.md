@@ -21,7 +21,10 @@ Seluruh data akun, sesi login, saldo Eco-Wallet, riwayat transaksi, dan klaim bo
 - **Katalog Produk & Nilai Poin Dinamis (Khusus Admin)**:
   - Tabel `products` di PostgreSQL terisi otomatis dengan 3 jenis botol awal (`Botol Kecil 330 ml = 200 Poin`, `Botol Sedang 600 ml = 350 Poin`, `Botol Besar 1,5 L = 500 Poin`).
   - Admin dapat **menambah produk baru**, **mengubah nilai poin per botol**, **mengubah berat plastik (gram)**, **mengaktifkan/menonaktifkan**, atau **menghapus produk** langsung dari **Panel Admin → Produk & Poin**.
-- **Tukar Poin dengan QR Code Voucher**: Voucher Kantin & Belanja Hijau (`5.000 Poin`), Donasi Bibit Bakau (`7.500 Poin`), Tukar ke E-Wallet (`10.000 Poin`), dan Voucher Isi Ulang Tumbler (`15.000 Poin`). Setiap penukaran menghasilkan **QR Code** yang bisa dipindai, disalin kodenya, diunduh (`.png`), serta dibuka kembali kapan saja di menu **Riwayat**.
+- **Katalog Hadiah / Voucher Dinamis (Khusus Admin)**:
+  - Tabel `rewards` di PostgreSQL terisi otomatis dengan 4 pilihan awal (Voucher Kantin, Donasi Bibit Bakau, E-Wallet, Voucher Tumbler).
+  - Admin dapat **menambah barang/voucher baru**, **mengubah harga poin/deskripsi/kategori**, **mengaktifkan/menonaktifkan**, atau **menghapus** item dari **Panel Admin → Hadiah / Voucher**.
+- **Tukar Poin dengan QR Code Voucher**: Setiap penukaran dari daftar aktif menghasilkan **QR Code** yang bisa dipindai, disalin kodenya, diunduh (`.png`), serta dibuka kembali kapan saja di menu **Riwayat**.
 - **Fakta & Panduan Pilah + Kuis Edukasi**: Panduan 3 langkah (*Kosongkan, Remas, Pisahkan Tutup*), tabel nilai poin produk langsung dari database, serta kuis 3 soal berhadiah bonus `+500 Poin` per jawaban benar (maksimal `1.500 Poin`, sekali klaim per akun).
 
 ## Struktur Database (`db/schema.sql`)
@@ -33,6 +36,8 @@ Tabel dibuat otomatis secara idempoten saat endpoint API pertama kali diakses, a
 | `sessions` | Menyimpan sesi login aktif (`token_hash` SHA-256, `user_id`, `expires_at`). |
 | `wallets` | Menyimpan poin Eco-Wallet, total botol, total berat plastik, donasi bakau, dan status kuis per pengguna. |
 | `products` | Menyimpan katalog produk/jenis botol yang dapat diubah admin (`id`, `name`, `size`, `example`, `points_per_unit`, `weight_grams`, `is_active`). |
+| `rewards` | Menyimpan daftar barang/voucher penukaran poin yang dapat diubah admin (`id`, `title`, `partner`, `category`, `description`, `cost`, `code_prefix`, `requires_phone`, `is_tree_donation`, `is_active`). |
+| `app_meta` | Menyimpan penanda inisialisasi/seed atomik agar data awal tidak terduplikasi saat *cold start*. |
 | `transactions` | Mencatat seluruh riwayat masuk/keluar (`deposit`, `redeem`, `quiz`), kode voucher QR, dan waktu transaksi. |
 
 ## Daftar Endpoint API (`api/`)
@@ -40,16 +45,18 @@ Tabel dibuat otomatis secara idempoten saat endpoint API pertama kali diakses, a
 | --- | --- | --- | --- |
 | `/api/health` | `GET` | Publik | Memeriksa status koneksi ke database PostgreSQL. |
 | `/api/products` | `GET` | Publik | Mengembalikan daftar produk/botol aktif beserta nilai poin per botol dari database. |
+| `/api/rewards` | `GET` | Publik | Mengembalikan daftar barang/voucher penukaran poin yang aktif dari database. |
 | `/api/auth/register` | `POST` | Publik | Mendaftarkan akun siswa baru, membuat wallet awal (`0 Poin`), dan memulai sesi. |
 | `/api/auth/login` | `POST` | Publik | Login siswa & login admin (menggunakan `ADMIN_EMAIL` + `ADMIN_PASSWORD`). |
 | `/api/auth/logout` | `POST` | Opsional | Menghapus sesi dari database dan membersihkan cookie. |
 | `/api/auth/me` | `GET` | Publik | Mengembalikan status login, profil akun (`role`), dan data Eco-Wallet terkini. |
-| `/api/wallet/redeem` | `POST` | Wajib | Menukar poin secara atomik dan menghasilkan kode voucher + payload QR server. |
+| `/api/wallet/redeem` | `POST` | Wajib | Menukar poin secara atomik berdasarkan tabel `rewards` dan menghasilkan QR voucher. |
 | `/api/wallet/quiz` | `POST` | Wajib | Memvalidasi jawaban kuis di server dan memberikan bonus sekali per akun. |
 | `/api/wallet/reset` | `POST` | Wajib | Mereset poin dan riwayat milik akun yang sedang login ke `0 Poin`. |
 | `/api/admin/overview` | `GET` | Admin | Statistik global, daftar seluruh akun, dan 100 transaksi terbaru. |
 | `/api/admin/award` | `POST` | Admin | Mengirim poin ke akun siswa setelah scan QR (berdasarkan produk × jumlah atau poin manual). |
 | `/api/admin/products` | `GET`/`POST` | Admin | Melihat semua produk (termasuk nonaktif) dan kelola produk (`create`, `update`, `delete`). |
+| `/api/admin/rewards` | `GET`/`POST` | Admin | Melihat semua barang/voucher dan kelola penukaran (`create`, `update`, `delete`). |
 | `/api/admin/users` | `POST` | Admin | Kelola akun (`adjust_balance`, `toggle_role`, `reset_wallet`, `delete_user`). |
 
 ## Mengaktifkan Akses Khusus Admin

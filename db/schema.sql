@@ -58,6 +58,21 @@ CREATE TABLE IF NOT EXISTS products (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS rewards (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  partner TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'Voucher',
+  description TEXT NOT NULL DEFAULT '',
+  cost INTEGER NOT NULL CHECK (cost > 0),
+  code_prefix TEXT NOT NULL DEFAULT 'ECO-VCR',
+  requires_phone BOOLEAN NOT NULL DEFAULT false,
+  is_tree_donation BOOLEAN NOT NULL DEFAULT false,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS app_meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL

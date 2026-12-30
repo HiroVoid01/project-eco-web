@@ -142,6 +142,43 @@ export async function ensureSchema(sql) {
           WHERE id IN (SELECT id FROM ranked WHERE rn > 1)
         `;
       }
+      await sql`
+        CREATE TABLE IF NOT EXISTS rewards (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          title TEXT NOT NULL,
+          partner TEXT NOT NULL DEFAULT '',
+          category TEXT NOT NULL DEFAULT 'Voucher',
+          description TEXT NOT NULL DEFAULT '',
+          cost INTEGER NOT NULL CHECK (cost > 0),
+          code_prefix TEXT NOT NULL DEFAULT 'ECO-VCR',
+          requires_phone BOOLEAN NOT NULL DEFAULT false,
+          is_tree_donation BOOLEAN NOT NULL DEFAULT false,
+          is_active BOOLEAN NOT NULL DEFAULT true,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )
+      `;
+      const rewardSeedClaim = await sql`
+        INSERT INTO app_meta (key, value)
+        VALUES ('rewards_seed_v1', '1')
+        ON CONFLICT (key) DO NOTHING
+        RETURNING key
+      `;
+      if (rewardSeedClaim.length > 0) {
+        const rewardCountRows = await sql`SELECT COUNT(*)::int AS cnt FROM rewards`;
+        if (Number(rewardCountRows[0]?.cnt || 0) === 0) {
+          await sql`
+            INSERT INTO rewards (
+              title, partner, category, description, cost, code_prefix, requires_phone, is_tree_donation, is_active
+            )
+            VALUES
+              ('Voucher Kantin & Belanja Hijau', 'Kantin & Koperasi Sekolah', 'Voucher', 'Potongan belanja makanan sehat dan perlengkapan ramah lingkungan di kantin sekolah.', 5000, 'ECO-KNT', false, false, true),
+              ('Donasi 1 Bibit Pohon Bakau', 'Program Sekolah Hijau', 'Donasi Alam', 'Kontribusi langsung penanaman 1 bibit mangrove untuk menahan abrasi pantai.', 7500, 'ECO-MGR', false, true, true),
+              ('Tukar ke E-Wallet (GoPay / OVO / DANA)', 'Transfer Instan', 'E-Wallet', 'Konversi poin Eco-Wallet langsung ke akun dompet digital pilihanmu.', 10000, 'ECO-EWL', true, false, true),
+              ('Voucher Isi Ulang Kopi & Tumbler', 'Kantin EcoBottle Mitra', 'Gaya Hidup', 'Gratis 1 minuman segar dengan membawa tumbler pribadi ke kantin/kedai mitra.', 15000, 'ECO-TMB', false, false, true)
+          `;
+        }
+      }
     })().catch((err) => {
       _schemaReadyPromise = null;
       throw err;
@@ -164,6 +201,22 @@ export function formatProductRow(row) {
     example: row.example || '',
     pointsPerUnit: Number(row.points_per_unit),
     weightGrams: Number(row.weight_grams),
+    isActive: Boolean(row.is_active),
+    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
+  };
+}
+
+export function formatRewardRow(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    partner: row.partner || '',
+    category: row.category || 'Voucher',
+    description: row.description || '',
+    cost: Number(row.cost),
+    codePrefix: row.code_prefix || 'ECO-VCR',
+    requiresPhone: Boolean(row.requires_phone),
+    isTreeDonation: Boolean(row.is_tree_donation),
     isActive: Boolean(row.is_active),
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
   };

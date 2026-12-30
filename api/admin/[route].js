@@ -1,6 +1,7 @@
 import awardHandler from '../_lib/admin-award.js';
 import overviewHandler from '../_lib/admin-overview.js';
 import productsHandler from '../_lib/admin-products.js';
+import rewardsHandler from '../_lib/admin-rewards.js';
 import usersHandler from '../_lib/admin-users.js';
 import { sendJson } from '../_lib/http.js';
 
@@ -8,6 +9,7 @@ const ROUTES = {
   award: awardHandler,
   overview: overviewHandler,
   products: productsHandler,
+  rewards: rewardsHandler,
   users: usersHandler,
 };
 

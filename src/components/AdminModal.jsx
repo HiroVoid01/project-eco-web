@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   Award,
   CheckCircle2,
+  Gift,
   Loader2,
   Milk,
   PackagePlus,
@@ -31,15 +32,18 @@ import {
 } from '../utils/formatters';
 import QrScannerPanel from './QrScannerPanel';
 
+const REWARD_CATEGORIES = ['Voucher', 'Barang', 'Alat Tulis', 'E-Wallet', 'Donasi Alam', 'Gaya Hidup'];
+
 export default function AdminModal({
   isOpen,
   currentUserId,
   onClose,
   onWalletPossiblyChanged,
   onProductsChanged,
+  onRewardsChanged,
   onNotify,
 }) {
-  const [activeTab, setActiveTab] = useState('scan'); // 'scan' | 'products' | 'users' | 'transactions'
+  const [activeTab, setActiveTab] = useState('scan'); // 'scan' | 'products' | 'rewards' | 'users' | 'transactions'
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -57,6 +61,7 @@ export default function AdminModal({
     transactions: [],
   });
   const [products, setProducts] = useState([]);
+  const [rewards, setRewards] = useState([]);
 
   // Scan / Award Points state
   const [manualStudentQuery, setManualStudentQuery] = useState('');
@@ -80,6 +85,20 @@ export default function AdminModal({
   const [productBusy, setProductBusy] = useState(false);
   const [confirmDeleteProdId, setConfirmDeleteProdId] = useState(null);
 
+  // Rewards (Redeem items) CRUD state
+  const [newRewTitle, setNewRewTitle] = useState('');
+  const [newRewCategory, setNewRewCategory] = useState('Voucher');
+  const [newRewCost, setNewRewCost] = useState('5000');
+  const [newRewPartner, setNewRewPartner] = useState('Kantin & Koperasi Sekolah');
+  const [newRewDesc, setNewRewDesc] = useState('');
+  const [newRewPrefix, setNewRewPrefix] = useState('ECO-VCR');
+  const [newRewReqPhone, setNewRewReqPhone] = useState(false);
+  const [newRewIsTree, setNewRewIsTree] = useState(false);
+  const [editingRewardId, setEditingRewardId] = useState(null);
+  const [editRew, setEditRew] = useState(null);
+  const [rewardBusy, setRewardBusy] = useState(false);
+  const [confirmDeleteRewId, setConfirmDeleteRewId] = useState(null);
+
   // Users / Transactions tab state
   const [searchQuery, setSearchQuery] = useState('');
   const [txFilter, setTxFilter] = useState('all');
@@ -93,13 +112,15 @@ export default function AdminModal({
     setLoading(true);
     setErrorMsg('');
     try {
-      const [ovData, prodData] = await Promise.all([
+      const [ovData, prodData, rewData] = await Promise.all([
         apiFetch('/api/admin/overview'),
         apiFetch('/api/admin/products'),
+        apiFetch('/api/admin/rewards'),
       ]);
       setOverview(ovData);
       const list = prodData.products || [];
       setProducts(list);
+      setRewards(rewData.rewards || []);
       setAwardProductId((prev) => {
         if (prev && list.some((p) => p.id === prev && p.isActive)) return prev;
         return list.find((p) => p.isActive)?.id || list[0]?.id || '';
@@ -116,14 +137,16 @@ export default function AdminModal({
     let cancelled = false;
     (async () => {
       try {
-        const [ovData, prodData] = await Promise.all([
+        const [ovData, prodData, rewData] = await Promise.all([
           apiFetch('/api/admin/overview'),
           apiFetch('/api/admin/products'),
+          apiFetch('/api/admin/rewards'),
         ]);
         if (cancelled) return;
         setOverview(ovData);
         const list = prodData.products || [];
         setProducts(list);
+        setRewards(rewData.rewards || []);
         setAwardProductId((prev) => {
           if (prev && list.some((p) => p.id === prev && p.isActive)) return prev;
           return list.find((p) => p.isActive)?.id || list[0]?.id || '';
@@ -376,6 +399,134 @@ export default function AdminModal({
     }
   };
 
+  const handleCreateReward = async (event) => {
+    event.preventDefault();
+    setRewardBusy(true);
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      const res = await apiFetch('/api/admin/rewards', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'create',
+          title: newRewTitle,
+          category: newRewCategory,
+          cost: Number(newRewCost),
+          partner: newRewPartner,
+          description: newRewDesc,
+          codePrefix: newRewPrefix,
+          requiresPhone: newRewReqPhone,
+          isTreeDonation: newRewIsTree,
+        }),
+      });
+      setNewRewTitle('');
+      setNewRewCategory('Voucher');
+      setNewRewCost('5000');
+      setNewRewPartner('Kantin & Koperasi Sekolah');
+      setNewRewDesc('');
+      setNewRewPrefix('ECO-VCR');
+      setNewRewReqPhone(false);
+      setNewRewIsTree(false);
+      setSuccessMsg(res.message);
+      onNotify?.('Hadiah Ditambahkan', res.message);
+      await loadAll();
+      await onRewardsChanged?.();
+    } catch (err) {
+      setErrorMsg(err?.message || 'Gagal menambah barang / voucher.');
+    } finally {
+      setRewardBusy(false);
+    }
+  };
+
+  const handleSaveEditReward = async (event) => {
+    event.preventDefault();
+    if (!editRew) return;
+    setRewardBusy(true);
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      const res = await apiFetch('/api/admin/rewards', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'update',
+          id: editRew.id,
+          title: editRew.title,
+          category: editRew.category,
+          cost: Number(editRew.cost),
+          partner: editRew.partner,
+          description: editRew.description,
+          codePrefix: editRew.codePrefix,
+          requiresPhone: Boolean(editRew.requiresPhone),
+          isTreeDonation: Boolean(editRew.isTreeDonation),
+          isActive: editRew.isActive,
+        }),
+      });
+      setEditingRewardId(null);
+      setEditRew(null);
+      setSuccessMsg(res.message);
+      onNotify?.('Hadiah Diperbarui', res.message);
+      await loadAll();
+      await onRewardsChanged?.();
+    } catch (err) {
+      setErrorMsg(err?.message || 'Gagal menyimpan perubahan hadiah.');
+    } finally {
+      setRewardBusy(false);
+    }
+  };
+
+  const handleToggleRewardActive = async (reward) => {
+    setRewardBusy(true);
+    setErrorMsg('');
+    try {
+      await apiFetch('/api/admin/rewards', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'update',
+          id: reward.id,
+          title: reward.title,
+          category: reward.category,
+          cost: reward.cost,
+          partner: reward.partner,
+          description: reward.description,
+          codePrefix: reward.codePrefix,
+          requiresPhone: reward.requiresPhone,
+          isTreeDonation: reward.isTreeDonation,
+          isActive: !reward.isActive,
+        }),
+      });
+      await loadAll();
+      await onRewardsChanged?.();
+    } catch (err) {
+      setErrorMsg(err?.message || 'Gagal mengubah status hadiah.');
+    } finally {
+      setRewardBusy(false);
+    }
+  };
+
+  const handleDeleteReward = async (rewardId) => {
+    if (confirmDeleteRewId !== rewardId) {
+      setConfirmDeleteRewId(rewardId);
+      return;
+    }
+    setRewardBusy(true);
+    setErrorMsg('');
+    try {
+      const res = await apiFetch('/api/admin/rewards', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'delete', id: rewardId }),
+      });
+      setConfirmDeleteRewId(null);
+      setSuccessMsg(res.message);
+      onNotify?.('Hadiah Dihapus', res.message, 'info');
+      await loadAll();
+      await onRewardsChanged?.();
+    } catch (err) {
+      setErrorMsg(err?.message || 'Gagal menghapus hadiah / voucher.');
+    } finally {
+      setRewardBusy(false);
+    }
+  };
+
   const runAdminAction = async (payload, affectsCurrentUser = false) => {
     setBusyUserId(payload.userId);
     setErrorMsg('');
@@ -449,7 +600,7 @@ export default function AdminModal({
                 Panel Panitia &amp; Admin Sekolah
               </h2>
               <p className="text-xs text-slate-500">
-                Scan QR siswa, kirim poin otomatis, kelola daftar produk &amp; nilai poin botol.
+                Scan QR siswa, kirim poin otomatis, kelola produk botol &amp; daftar hadiah/voucher.
               </p>
             </div>
           </div>
@@ -521,7 +672,8 @@ export default function AdminModal({
         <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-100 px-4 py-2.5 sm:px-5">
           {[
             { id: 'scan', label: 'Scan QR Siswa', icon: QrCode },
-            { id: 'products', label: `Katalog Produk (${products.length})`, icon: PackagePlus },
+            { id: 'products', label: `Produk Botol (${products.length})`, icon: PackagePlus },
+            { id: 'rewards', label: `Hadiah / Voucher (${rewards.length})`, icon: Gift },
             { id: 'users', label: `Daftar Akun (${overview.users.length})`, icon: Users },
             { id: 'transactions', label: `Transaksi (${overview.transactions.length})`, icon: ArrowDownLeft },
           ].map((tab) => {
@@ -1041,7 +1193,307 @@ export default function AdminModal({
             </div>
           )}
 
-          {/* TAB 3: DAFTAR AKUN */}
+          {/* TAB 3: DAFTAR HADIAH / VOUCHER PENUKARAN POIN */}
+          {activeTab === 'rewards' && (
+            <div className="space-y-5">
+              {/* Add Reward Form */}
+              <form
+                onSubmit={handleCreateReward}
+                className="rounded-2xl border border-emerald-200 bg-[#F0F7F4]/80 p-4"
+              >
+                <p className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-900">
+                  <Plus className="h-4 w-4 text-emerald-600" />
+                  Tambah Barang / Voucher Penukaran Poin Baru
+                </p>
+                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                  <input
+                    type="text"
+                    id="admin-reward-title"
+                    required
+                    minLength={2}
+                    maxLength={80}
+                    value={newRewTitle}
+                    onChange={(e) => setNewRewTitle(e.target.value)}
+                    placeholder="Nama barang / voucher (mis. Paket Alat Tulis)"
+                    className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold sm:col-span-5"
+                  />
+                  <select
+                    value={newRewCategory}
+                    onChange={(e) => setNewRewCategory(e.target.value)}
+                    className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold sm:col-span-3"
+                  >
+                    {REWARD_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    id="admin-reward-cost"
+                    required
+                    min={1}
+                    max={10000000}
+                    value={newRewCost}
+                    onChange={(e) => setNewRewCost(e.target.value)}
+                    placeholder="Harga Poin"
+                    className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-extrabold text-emerald-700 sm:col-span-2"
+                  />
+                  <button
+                    type="submit"
+                    id="admin-reward-add-btn"
+                    disabled={rewardBusy}
+                    className="inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-60 sm:col-span-2"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Tambah
+                  </button>
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={newRewPartner}
+                    onChange={(e) => setNewRewPartner(e.target.value)}
+                    placeholder="Lokasi ambil / mitra (mis. Koperasi Sekolah)"
+                    className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs sm:col-span-5"
+                  />
+                  <input
+                    type="text"
+                    maxLength={12}
+                    value={newRewPrefix}
+                    onChange={(e) => setNewRewPrefix(e.target.value.toUpperCase())}
+                    placeholder="Prefix kode (ECO-VCR)"
+                    className="rounded-xl border border-emerald-200 bg-white px-3 py-2 font-mono text-xs uppercase sm:col-span-3"
+                  />
+                  <input
+                    type="text"
+                    maxLength={200}
+                    value={newRewDesc}
+                    onChange={(e) => setNewRewDesc(e.target.value)}
+                    placeholder="Deskripsi singkat (opsional)"
+                    className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs sm:col-span-4"
+                  />
+                  <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] font-semibold text-slate-700 sm:col-span-12">
+                    <label className="inline-flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={newRewReqPhone}
+                        onChange={(e) => setNewRewReqPhone(e.target.checked)}
+                        className="h-3.5 w-3.5 accent-emerald-600"
+                      />
+                      Wajib isi nomor HP E-Wallet saat menukar
+                    </label>
+                    <label className="inline-flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={newRewIsTree}
+                        onChange={(e) => setNewRewIsTree(e.target.checked)}
+                        className="h-3.5 w-3.5 accent-emerald-600"
+                      />
+                      Hitung sebagai donasi 1 bibit pohon
+                    </label>
+                  </div>
+                </div>
+              </form>
+
+              {/* Rewards List */}
+              <div className="space-y-2.5">
+                {rewards.length === 0 ? (
+                  <p className="rounded-2xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
+                    Belum ada barang / voucher. Tambahkan melalui formulir di atas.
+                  </p>
+                ) : (
+                  rewards.map((r) => {
+                    const isEditing = editingRewardId === r.id && editRew;
+                    const isConfirmDel = confirmDeleteRewId === r.id;
+                    return (
+                      <div
+                        key={r.id}
+                        className={`rounded-2xl border p-4 ${
+                          r.isActive
+                            ? 'border-slate-200 bg-white'
+                            : 'border-slate-200 bg-slate-50 opacity-75'
+                        }`}
+                      >
+                        {isEditing ? (
+                          <form
+                            onSubmit={handleSaveEditReward}
+                            className="grid grid-cols-1 gap-2.5 sm:grid-cols-12"
+                          >
+                            <input
+                              type="text"
+                              required
+                              minLength={2}
+                              maxLength={80}
+                              value={editRew.title}
+                              onChange={(e) => setEditRew({ ...editRew, title: e.target.value })}
+                              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold sm:col-span-5"
+                            />
+                            <select
+                              value={editRew.category}
+                              onChange={(e) => setEditRew({ ...editRew, category: e.target.value })}
+                              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold sm:col-span-3"
+                            >
+                              {REWARD_CATEGORIES.map((cat) => (
+                                <option key={cat} value={cat}>
+                                  {cat}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="number"
+                              required
+                              min={1}
+                              max={10000000}
+                              value={editRew.cost}
+                              onChange={(e) => setEditRew({ ...editRew, cost: e.target.value })}
+                              className="rounded-lg border border-emerald-300 px-3 py-1.5 text-xs font-extrabold text-emerald-700 sm:col-span-2"
+                            />
+                            <input
+                              type="text"
+                              maxLength={12}
+                              value={editRew.codePrefix}
+                              onChange={(e) =>
+                                setEditRew({ ...editRew, codePrefix: e.target.value.toUpperCase() })
+                              }
+                              className="rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-xs uppercase sm:col-span-2"
+                            />
+                            <input
+                              type="text"
+                              maxLength={80}
+                              value={editRew.partner}
+                              onChange={(e) => setEditRew({ ...editRew, partner: e.target.value })}
+                              placeholder="Lokasi ambil / mitra"
+                              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs sm:col-span-4"
+                            />
+                            <input
+                              type="text"
+                              maxLength={200}
+                              value={editRew.description}
+                              onChange={(e) =>
+                                setEditRew({ ...editRew, description: e.target.value })
+                              }
+                              placeholder="Deskripsi singkat"
+                              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs sm:col-span-5"
+                            />
+                            <div className="flex gap-1.5 sm:col-span-3">
+                              <button
+                                type="submit"
+                                disabled={rewardBusy}
+                                className="flex-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                              >
+                                Simpan
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingRewardId(null);
+                                  setEditRew(null);
+                                }}
+                                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-600"
+                              >
+                                Batal
+                              </button>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-4 text-[11px] font-semibold text-slate-700 sm:col-span-12">
+                              <label className="inline-flex cursor-pointer items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(editRew.requiresPhone)}
+                                  onChange={(e) =>
+                                    setEditRew({ ...editRew, requiresPhone: e.target.checked })
+                                  }
+                                  className="h-3.5 w-3.5 accent-emerald-600"
+                                />
+                                Wajib No. HP E-Wallet
+                              </label>
+                              <label className="inline-flex cursor-pointer items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(editRew.isTreeDonation)}
+                                  onChange={(e) =>
+                                    setEditRew({ ...editRew, isTreeDonation: e.target.checked })
+                                  }
+                                  className="h-3.5 w-3.5 accent-emerald-600"
+                                />
+                                Donasi Pohon
+                              </label>
+                            </div>
+                          </form>
+                        ) : (
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-extrabold text-slate-900">{r.title}</p>
+                                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                                  {r.category}
+                                </span>
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                    r.isActive
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : 'bg-slate-200 text-slate-600'
+                                  }`}
+                                >
+                                  {r.isActive ? 'Aktif' : 'Nonaktif'}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 text-xs text-slate-500">
+                                {r.description || r.partner} · Kode:{' '}
+                                <span className="font-mono font-semibold">{r.codePrefix}</span>
+                                {r.requiresPhone ? ' · Wajib No. HP' : ''}
+                                {r.isTreeDonation ? ' · +1 Pohon' : ''}
+                              </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-extrabold text-emerald-700 tabular-nums">
+                                {formatPoints(r.cost)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingRewardId(r.id);
+                                  setEditRew({ ...r });
+                                  setConfirmDeleteRewId(null);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                Ubah
+                              </button>
+                              <button
+                                type="button"
+                                disabled={rewardBusy}
+                                onClick={() => handleToggleRewardActive(r)}
+                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50"
+                              >
+                                {r.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={rewardBusy}
+                                onClick={() => handleDeleteReward(r.id)}
+                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
+                                  isConfirmDel
+                                    ? 'bg-rose-600 text-white'
+                                    : 'border border-slate-200 bg-white text-rose-600 hover:bg-rose-50'
+                                }`}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                {isConfirmDel ? 'Yakin?' : 'Hapus'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: DAFTAR AKUN */}
           {activeTab === 'users' && (
             <div className="space-y-3">
               <div className="relative w-full sm:w-72">
