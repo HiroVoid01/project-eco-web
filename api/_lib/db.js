@@ -97,14 +97,49 @@ export async function ensureSchema(sql) {
           updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )
       `;
-      const countRows = await sql`SELECT COUNT(*)::int AS cnt FROM products`;
-      if (Number(countRows[0]?.cnt || 0) === 0) {
+      await sql`
+        CREATE TABLE IF NOT EXISTS app_meta (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL
+        )
+      `;
+      const seedClaim = await sql`
+        INSERT INTO app_meta (key, value)
+        VALUES ('products_seed_v1', '1')
+        ON CONFLICT (key) DO NOTHING
+        RETURNING key
+      `;
+      if (seedClaim.length > 0) {
+        const countRows = await sql`SELECT COUNT(*)::int AS cnt FROM products`;
+        if (Number(countRows[0]?.cnt || 0) === 0) {
+          await sql`
+            INSERT INTO products (name, size, example, points_per_unit, weight_grams, is_active)
+            VALUES
+              ('Botol Kecil', '330 ml', 'Air mineral mini / botol teh', 200, 15, true),
+              ('Botol Sedang', '600 ml', 'Air mineral standar / isotonik', 350, 25, true),
+              ('Botol Besar', '1,5 L', 'Botol minuman keluarga', 500, 42, true)
+          `;
+        }
+      }
+      const dedupClaim = await sql`
+        INSERT INTO app_meta (key, value)
+        VALUES ('products_dedup_v1', '1')
+        ON CONFLICT (key) DO NOTHING
+        RETURNING key
+      `;
+      if (dedupClaim.length > 0) {
         await sql`
-          INSERT INTO products (name, size, example, points_per_unit, weight_grams, is_active)
-          VALUES
-            ('Botol Kecil', '330 ml', 'Air mineral mini / botol teh', 200, 15, true),
-            ('Botol Sedang', '600 ml', 'Air mineral standar / isotonik', 350, 25, true),
-            ('Botol Besar', '1,5 L', 'Botol minuman keluarga', 500, 42, true)
+          WITH ranked AS (
+            SELECT
+              id,
+              ROW_NUMBER() OVER (
+                PARTITION BY name, size, example, points_per_unit, weight_grams
+                ORDER BY created_at ASC, id ASC
+              ) AS rn
+            FROM products
+          )
+          DELETE FROM products
+          WHERE id IN (SELECT id FROM ranked WHERE rn > 1)
         `;
       }
     })().catch((err) => {
