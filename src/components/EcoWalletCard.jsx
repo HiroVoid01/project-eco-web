@@ -8,7 +8,7 @@ import {
   Leaf,
   LogIn,
   Milk,
-  PlusCircle,
+  QrCode,
   Scale,
   ShieldCheck,
   Sprout,
@@ -24,7 +24,7 @@ export default function EcoWalletCard({
   dbConfigured = true,
   onOpenAuth,
   onOpenAdmin,
-  onOpenDeposit,
+  onOpenStudentQr,
   onOpenRedeem,
   onOpenHistory,
 }) {
@@ -32,6 +32,7 @@ export default function EcoWalletCard({
   const milestoneTarget = 100;
   const milestonePercent = Math.min(100, Math.round((wallet.totalBottles / milestoneTarget) * 100));
   const recentTransactions = wallet.transactions.slice(0, 3);
+  const isAdmin = user?.role === 'admin';
 
   return (
     <aside id="eco-wallet" className="flex flex-col gap-5 lg:pt-2">
@@ -49,21 +50,23 @@ export default function EcoWalletCard({
                 Eco-Wallet
               </h2>
               <p className="text-xs font-medium text-slate-500">
-                {user ? `Halo, ${user.name}` : 'Tersimpan aman di database akun'}
+                {user
+                  ? `Halo, ${user.name}`
+                  : 'Serahkan botol ke Panitia Sekolah'}
               </p>
             </div>
           </div>
 
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${
-              user?.role === 'admin'
+              isAdmin
                 ? 'bg-amber-100 text-amber-800'
                 : user
                   ? 'bg-emerald-100/90 text-emerald-800'
                   : 'bg-slate-100 text-slate-600'
             }`}
           >
-            {user?.role === 'admin' ? (
+            {isAdmin ? (
               <>
                 <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
                 Admin
@@ -71,7 +74,7 @@ export default function EcoWalletCard({
             ) : user ? (
               <>
                 <Leaf className="h-3.5 w-3.5 text-emerald-600" />
-                Aktif
+                Siswa
               </>
             ) : (
               <>
@@ -121,7 +124,7 @@ export default function EcoWalletCard({
           <div className="rounded-2xl border border-emerald-100 bg-[#F0F7F4] p-3.5">
             <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800">
               <Milk className="h-4 w-4 text-emerald-600" />
-              <span>Botol Terkumpul</span>
+              <span>Botol Disetor</span>
             </div>
             <p
               id="wallet-total-bottles"
@@ -149,9 +152,8 @@ export default function EcoWalletCard({
         {!user ? (
           <div className="mt-5 space-y-3 rounded-2xl border border-emerald-200/80 bg-[#F0F7F4]/80 p-4">
             <p className="text-xs leading-relaxed text-slate-700">
-              Masuk atau daftar akun gratis untuk menyimpan saldo, setor botol, penukaran voucher,
-              dan skor kuis langsung ke <strong className="text-emerald-800">database</strong> (bukan
-              di peramban).
+              Daftar atau masuk untuk mendapatkan <strong className="text-emerald-800">QR Code Siswa</strong>.
+              Tunjukkan QR saat menyerahkan botol ke Admin / Panitia sekolah untuk menerima poin otomatis.
             </p>
             <div className="grid grid-cols-2 gap-2.5">
               <button
@@ -196,12 +198,12 @@ export default function EcoWalletCard({
             <div className="mt-5 grid grid-cols-3 gap-2.5">
               <button
                 type="button"
-                id="wallet-action-deposit"
-                onClick={onOpenDeposit}
+                id="wallet-action-qr"
+                onClick={onOpenStudentQr}
                 className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-emerald-500 px-3 py-3 text-xs font-bold text-white shadow-sm shadow-emerald-500/20 transition-all hover:bg-emerald-600 active:scale-[0.98]"
               >
-                <PlusCircle className="h-5 w-5" />
-                <span>Setor Botol</span>
+                <QrCode className="h-5 w-5" />
+                <span>QR Saya</span>
               </button>
 
               <button
@@ -225,7 +227,7 @@ export default function EcoWalletCard({
               </button>
             </div>
 
-            {user.role === 'admin' && (
+            {isAdmin && (
               <button
                 type="button"
                 id="wallet-action-admin"
@@ -233,7 +235,7 @@ export default function EcoWalletCard({
                 className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-2.5 text-xs font-extrabold text-amber-800 transition-colors hover:bg-amber-100"
               >
                 <ShieldCheck className="h-4 w-4 text-amber-600" />
-                Buka Panel Administrator
+                Scan QR Siswa &amp; Panel Admin
               </button>
             )}
 
@@ -254,7 +256,8 @@ export default function EcoWalletCard({
 
               {recentTransactions.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-xs text-slate-500">
-                  Belum ada transaksi. Yuk setor botol pertamamu atau kerjakan kuis edukasi!
+                  Belum ada transaksi. Klik <strong>QR Saya</strong> lalu serahkan botol ke Panitia
+                  sekolah untuk mulai mengumpulkan poin!
                 </div>
               ) : (
                 <div className="space-y-2">

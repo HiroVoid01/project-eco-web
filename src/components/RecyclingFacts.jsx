@@ -1,11 +1,57 @@
-import { Droplets, FoldHorizontal, Info, Layers, Lightbulb, Sparkles } from 'lucide-react';
+import { Droplets, FoldHorizontal, Info, Layers, Lightbulb, Milk, Sparkles } from 'lucide-react';
 import { ECO_FACTS, SORTING_GUIDE_STEPS } from '../data/ecoData';
+import { formatPoints } from '../utils/formatters';
 
 const STEP_ICONS = [Droplets, FoldHorizontal, Layers];
 
-export default function RecyclingFacts() {
+export default function RecyclingFacts({ products = [] }) {
   return (
     <section id="panduan-daur-ulang" className="scroll-mt-24 space-y-6">
+      {/* Live Bottle / Product Points Table from PostgreSQL */}
+      {products.length > 0 && (
+        <div className="glass-card rounded-2xl border border-emerald-200/80 p-5 shadow-sm sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold tracking-wider text-emerald-700 uppercase">
+                Katalog Poin Sekolah (Live Database)
+              </p>
+              <h2 className="mt-0.5 text-xl font-extrabold text-slate-900 sm:text-2xl">
+                Nilai Poin per Botol &amp; Produk
+              </h2>
+            </div>
+            <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+              Serahkan ke Meja Panitia
+            </span>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {products.map((product) => (
+              <div
+                key={product.id}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-[#F0F7F4]/90 p-4"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-600 shadow-sm">
+                    <Milk className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-extrabold text-slate-900">
+                      {product.name}
+                    </p>
+                    <p className="truncate text-xs text-slate-600">
+                      {product.size} · ~{product.weightGrams} g
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-extrabold text-white tabular-nums">
+                  {formatPoints(product.pointsPerUnit)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <p className="text-xs font-bold tracking-wider text-emerald-700 uppercase">
@@ -15,8 +61,8 @@ export default function RecyclingFacts() {
             Fakta &amp; Panduan Daur Ulang Botol Plastik
           </h2>
           <p className="mt-1.5 max-w-2xl text-sm text-slate-600">
-            Kebiasaan 15 detik sebelum membuang botol menentukan apakah plastik tersebut benar-benar
-            berhasil didaur ulang atau berakhir di TPA.
+            Kebiasaan 15 detik sebelum menyerahkan botol ke Panitia menentukan apakah plastik
+            tersebut benar-benar berhasil didaur ulang.
           </p>
         </div>
       </div>

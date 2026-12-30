@@ -45,3 +45,15 @@ CREATE TABLE IF NOT EXISTS transactions (
 
 CREATE INDEX IF NOT EXISTS idx_transactions_user_created
   ON transactions (user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS products (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  size TEXT NOT NULL,
+  example TEXT NOT NULL DEFAULT '',
+  points_per_unit INTEGER NOT NULL CHECK (points_per_unit > 0),
+  weight_grams INTEGER NOT NULL DEFAULT 20 CHECK (weight_grams >= 0),
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

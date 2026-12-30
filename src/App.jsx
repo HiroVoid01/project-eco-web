@@ -1,27 +1,29 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Leaf, Recycle } from 'lucide-react';
 import AdminModal from './components/AdminModal';
 import AuthModal from './components/AuthModal';
-import DepositModal from './components/DepositModal';
 import EcoWalletCard from './components/EcoWalletCard';
 import EduQuiz from './components/EduQuiz';
 import HistoryModal from './components/HistoryModal';
 import Navbar from './components/Navbar';
 import RecyclingFacts from './components/RecyclingFacts';
 import RedeemModal from './components/RedeemModal';
+import StudentQrModal from './components/StudentQrModal';
 import ToastNotification from './components/ToastNotification';
 import VideoSection from './components/VideoSection';
 import { EMPTY_WALLET_STATE } from './data/ecoData';
 import { apiFetch } from './utils/api';
-import { formatPoints, formatWeightKg } from './utils/formatters';
+import { formatPoints } from './utils/formatters';
 
 export default function App() {
   const [user, setUser] = useState(null);
   const [wallet, setWallet] = useState(EMPTY_WALLET_STATE);
+  const [products, setProducts] = useState([]);
   const [authLoading, setAuthLoading] = useState(true);
   const [dbConfigured, setDbConfigured] = useState(true);
-  const [activeModal, setActiveModal] = useState(null); // 'login' | 'register' | 'deposit' | 'redeem' | 'history' | null
+  const [activeModal, setActiveModal] = useState(null); // 'login' | 'register' | 'qr' | 'redeem' | 'history' | 'admin' | null
   const [toasts, setToasts] = useState([]);
+  const lastBalanceRef = useRef(0);
 
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -35,19 +37,35 @@ export default function App() {
     }, 4500);
   }, []);
 
+  const fetchProducts = useCallback(async () => {
+    try {
+      const data = await apiFetch('/api/products');
+      setProducts(Array.isArray(data?.products) ? data.products : []);
+    } catch {
+      // Abaikan jika DB belum aktif
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const data = await apiFetch('/api/auth/me');
+        const [meData, prodData] = await Promise.all([
+          apiFetch('/api/auth/me'),
+          apiFetch('/api/products').catch(() => ({ products: [] })),
+        ]);
         if (cancelled) return;
-        setDbConfigured(data?.configured !== false);
-        if (data?.authenticated && data?.user && data?.wallet) {
-          setUser(data.user);
-          setWallet(data.wallet);
+        setDbConfigured(meData?.configured !== false);
+        setProducts(Array.isArray(prodData?.products) ? prodData.products : []);
+
+        if (meData?.authenticated && meData?.user && meData?.wallet) {
+          setUser(meData.user);
+          setWallet(meData.wallet);
+          lastBalanceRef.current = meData.wallet.balance;
         } else {
           setUser(null);
           setWallet(EMPTY_WALLET_STATE);
+          lastBalanceRef.current = 0;
         }
       } catch (err) {
         if (cancelled) return;
@@ -56,6 +74,7 @@ export default function App() {
         }
         setUser(null);
         setWallet(EMPTY_WALLET_STATE);
+        lastBalanceRef.current = 0;
       } finally {
         if (!cancelled) setAuthLoading(false);
       }
@@ -65,24 +84,39 @@ export default function App() {
     };
   }, []);
 
+  const syncBalance = useCallback(
+    async ({ silent = false } = {}) => {
+      try {
+        const data = await apiFetch('/api/auth/me');
+        if (data?.authenticated && data?.user && data?.wallet) {
+          const prevBal = lastBalanceRef.current;
+          const nextBal = data.wallet.balance;
+          setUser(data.user);
+          setWallet(data.wallet);
+          lastBalanceRef.current = nextBal;
+
+          if (nextBal > prevBal) {
+            pushToast(
+              'Poin Baru Diterima!',
+              `+${formatPoints(nextBal - prevBal)} masuk ke akun Anda dari Panitia Sekolah.`
+            );
+          } else if (!silent) {
+            pushToast('Poin Diperbarui', `Total poin Anda saat ini ${formatPoints(nextBal)}.`, 'info');
+          }
+        }
+      } catch {
+        // Abaikan error polling pasif
+      }
+    },
+    [pushToast]
+  );
+
   const requireAuthThenOpen = (modalName) => {
     if (!user) {
       setActiveModal('login');
       return;
     }
     setActiveModal(modalName);
-  };
-
-  const refreshWallet = async () => {
-    try {
-      const data = await apiFetch('/api/auth/me');
-      if (data?.authenticated && data?.user && data?.wallet) {
-        setUser(data.user);
-        setWallet(data.wallet);
-      }
-    } catch {
-      // Abaikan error refresh pasif
-    }
   };
 
   const openAdmin = () => {
@@ -101,16 +135,18 @@ export default function App() {
     setDbConfigured(true);
     setUser(data.user);
     setWallet(data.wallet);
+    lastBalanceRef.current = data.wallet.balance;
+    fetchProducts();
 
     pushToast(
       data.user.role === 'admin'
         ? 'Berhasil Masuk sebagai Admin!'
         : mode === 'register'
-          ? 'Akun Berhasil Dibuat!'
+          ? 'Akun Siswa Berhasil Dibuat!'
           : 'Berhasil Masuk!',
       data.user.role === 'admin'
-        ? `Selamat datang, ${data.user.name}. Panel Administrator siap digunakan.`
-        : `Selamat datang, ${data.user.name}. Data Eco-Wallet Anda tersinkron dengan database.`
+        ? `Selamat datang, ${data.user.name}. Panel Panitia & Admin siap digunakan.`
+        : `Selamat datang, ${data.user.name}. Klik "QR Saya" saat menyetor botol ke Panitia.`
     );
   };
 
@@ -122,21 +158,9 @@ export default function App() {
     }
     setUser(null);
     setWallet(EMPTY_WALLET_STATE);
+    lastBalanceRef.current = 0;
     setActiveModal(null);
     pushToast('Berhasil Keluar', 'Sesi akun telah ditutup dengan aman.', 'info');
-  };
-
-  const handleDepositSubmit = async ({ bottleId, quantity, mode, stationCode }) => {
-    const data = await apiFetch('/api/wallet/deposit', {
-      method: 'POST',
-      body: JSON.stringify({ bottleId, quantity, mode, stationCode }),
-    });
-
-    setWallet(data.wallet);
-    pushToast(
-      'Setor Botol Berhasil!',
-      `+${formatPoints(data.rewardAmount)} ditambahkan ke database (${data.quantity} botol · ${formatWeightKg(data.weightGrams)}).`
-    );
   };
 
   const handleRedeemConfirm = async ({ optionId, ewalletProvider, phoneNumber }) => {
@@ -146,6 +170,7 @@ export default function App() {
     });
 
     setWallet(data.wallet);
+    lastBalanceRef.current = data.wallet.balance;
     pushToast(
       'Poin Berhasil Ditukar!',
       `QR voucher ${data.receipt.title} (${formatPoints(data.receipt.cost)}) siap dipindai.`
@@ -160,6 +185,7 @@ export default function App() {
     });
 
     setWallet(data.wallet);
+    lastBalanceRef.current = data.wallet.balance;
     if (data.bonusAmount > 0) {
       pushToast(
         'Bonus Kuis Diterima!',
@@ -172,6 +198,7 @@ export default function App() {
   const handleResetZero = async () => {
     const data = await apiFetch('/api/wallet/reset', { method: 'POST' });
     setWallet(data.wallet);
+    lastBalanceRef.current = 0;
     pushToast(
       'Poin Direset ke 0',
       'Seluruh poin dan riwayat akun Anda pada database telah diatur ulang ke 0 Poin.',
@@ -188,7 +215,7 @@ export default function App() {
         onOpenAuth={(mode) => setActiveModal(mode)}
         onOpenAdmin={openAdmin}
         onLogout={handleLogout}
-        onOpenDeposit={() => requireAuthThenOpen('deposit')}
+        onOpenStudentQr={() => requireAuthThenOpen('qr')}
         onOpenHistory={() => requireAuthThenOpen('history')}
       />
 
@@ -206,15 +233,15 @@ export default function App() {
               dbConfigured={dbConfigured}
               onOpenAuth={(mode) => setActiveModal(mode)}
               onOpenAdmin={openAdmin}
-              onOpenDeposit={() => requireAuthThenOpen('deposit')}
+              onOpenStudentQr={() => requireAuthThenOpen('qr')}
               onOpenRedeem={() => requireAuthThenOpen('redeem')}
               onOpenHistory={() => requireAuthThenOpen('history')}
             />
           </div>
         </div>
 
-        {/* Supporting Education: Fakta & Panduan Daur Ulang */}
-        <RecyclingFacts />
+        {/* Live Product Points Table + Supporting Education */}
+        <RecyclingFacts products={products} />
 
         {/* Interactive Quiz */}
         <EduQuiz
@@ -234,17 +261,17 @@ export default function App() {
             </span>
             <div>
               <p className="flex items-center justify-center gap-1 text-sm font-extrabold text-slate-900 sm:justify-start">
-                EcoBottle Indonesia
+                EcoBottle Sekolah
                 <Leaf className="h-3.5 w-3.5 text-emerald-500" />
               </p>
               <p className="text-xs text-slate-500">
-                Edukasi daur ulang botol plastik &amp; insentif ekonomi sirkular.
+                Setor botol ke Panitia · Scan QR Siswa · Poin otomatis masuk database.
               </p>
             </div>
           </div>
 
           <p className="text-xs font-medium text-slate-500">
-            Data akun &amp; Eco-Wallet tersimpan aman di database PostgreSQL (Neon).
+            Data akun &amp; poin Eco-Wallet tersimpan aman di PostgreSQL (Neon).
           </p>
         </div>
       </footer>
@@ -259,20 +286,24 @@ export default function App() {
         onAuthSubmit={handleAuthSubmit}
       />
 
-      {/* Admin Modal */}
+      {/* Student Personal QR Modal */}
+      <StudentQrModal
+        isOpen={activeModal === 'qr'}
+        user={user}
+        balance={wallet.balance}
+        products={products}
+        onClose={() => setActiveModal(null)}
+        onSyncBalance={syncBalance}
+      />
+
+      {/* Admin Panel Modal (Camera QR Scanner + Product Catalog + Users + Transactions) */}
       <AdminModal
         isOpen={activeModal === 'admin' && user?.role === 'admin'}
         currentUserId={user?.id}
         onClose={() => setActiveModal(null)}
-        onWalletPossiblyChanged={refreshWallet}
+        onWalletPossiblyChanged={() => syncBalance({ silent: true })}
+        onProductsChanged={fetchProducts}
         onNotify={pushToast}
-      />
-
-      {/* Interactive Wallet Modals */}
-      <DepositModal
-        isOpen={activeModal === 'deposit'}
-        onClose={() => setActiveModal(null)}
-        onSubmitDeposit={handleDepositSubmit}
       />
 
       <RedeemModal

@@ -84,6 +84,29 @@ export async function ensureSchema(sql) {
         CREATE INDEX IF NOT EXISTS idx_transactions_user_created
           ON transactions (user_id, created_at DESC)
       `;
+      await sql`
+        CREATE TABLE IF NOT EXISTS products (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          name TEXT NOT NULL,
+          size TEXT NOT NULL,
+          example TEXT NOT NULL DEFAULT '',
+          points_per_unit INTEGER NOT NULL CHECK (points_per_unit > 0),
+          weight_grams INTEGER NOT NULL DEFAULT 20 CHECK (weight_grams >= 0),
+          is_active BOOLEAN NOT NULL DEFAULT true,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )
+      `;
+      const countRows = await sql`SELECT COUNT(*)::int AS cnt FROM products`;
+      if (Number(countRows[0]?.cnt || 0) === 0) {
+        await sql`
+          INSERT INTO products (name, size, example, points_per_unit, weight_grams, is_active)
+          VALUES
+            ('Botol Kecil', '330 ml', 'Air mineral mini / botol teh', 200, 15, true),
+            ('Botol Sedang', '600 ml', 'Air mineral standar / isotonik', 350, 25, true),
+            ('Botol Besar', '1,5 L', 'Botol minuman keluarga', 500, 42, true)
+        `;
+      }
     })().catch((err) => {
       _schemaReadyPromise = null;
       throw err;
@@ -96,6 +119,19 @@ export async function getReadySql() {
   const sql = getSql();
   await ensureSchema(sql);
   return sql;
+}
+
+export function formatProductRow(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    size: row.size,
+    example: row.example || '',
+    pointsPerUnit: Number(row.points_per_unit),
+    weightGrams: Number(row.weight_grams),
+    isActive: Boolean(row.is_active),
+    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
+  };
 }
 
 export function formatTransactionRow(row) {

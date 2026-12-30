@@ -12,11 +12,17 @@ Seluruh data akun, sesi login, saldo Eco-Wallet, riwayat transaksi, dan klaim bo
 - **Eco-Wallet Berbasis Poin & Database**:
   - Setiap akun baru dimulai bersih dari `0 Poin`, `0 pcs`, dan `0,00 kg`.
   - Poin, botol terkumpul, estimasi berat plastik terselamatkan (kg), donasi bibit bakau, dan riwayat transaksi diambil langsung dari PostgreSQL.
-  - Semua kalkulasi hadiah setor botol, biaya penukaran voucher, dan penilaian kuis dilakukan di sisi server menggunakan query SQL atomik (mencegah manipulasi data dari klien maupun *race condition*).
+  - Semua kalkulasi hadiah poin botol dari panitia, biaya penukaran voucher, dan penilaian kuis dilakukan di sisi server menggunakan query SQL atomik (mencegah manipulasi data dari klien maupun *race condition*).
 - **Pemutar Video Edukasi MP4**: 4 episode animasi edukasi berformat `.mp4` dengan pemutar HTML5 kustom (putar/jeda, *seekbar*, kecepatan `1x`–`1.5x`, lompat bab, dan layar penuh).
-- **Setor Botol Plastik**: Mendukung **Input Manual** maupun simulasi **Scan Kode Drop-Box**, pilihan ukuran botol (`330 ml = 200 Poin`, `600 ml = 350 Poin`, `1,5 L = 500 Poin`).
+- **Alur Setor Botol Sekolah (Tanpa Drop-Box)**:
+  - Siswa membawa botol plastik bersih langsung ke **Admin / Panitia Sekolah** lalu menunjukkan **QR Code Pribadi (`QR Saya`)** dari akun masing-masing.
+  - Admin/Panitia memindai QR Code siswa menggunakan kamera (**Panel Admin → Scan QR Siswa**) atau mencari nama/email siswa secara manual.
+  - Admin memilih **produk × jumlah botol** (poin dihitung otomatis dari database `products`) **atau** memasukkan **jumlah poin manual**, lalu poin langsung masuk ke akun siswa secara otomatis (modal `QR Saya` melakukan pembaruan otomatis setiap beberapa detik).
+- **Katalog Produk & Nilai Poin Dinamis (Khusus Admin)**:
+  - Tabel `products` di PostgreSQL terisi otomatis dengan 3 jenis botol awal (`Botol Kecil 330 ml = 200 Poin`, `Botol Sedang 600 ml = 350 Poin`, `Botol Besar 1,5 L = 500 Poin`).
+  - Admin dapat **menambah produk baru**, **mengubah nilai poin per botol**, **mengubah berat plastik (gram)**, **mengaktifkan/menonaktifkan**, atau **menghapus produk** langsung dari **Panel Admin → Produk & Poin**.
 - **Tukar Poin dengan QR Code Voucher**: Voucher Kantin & Belanja Hijau (`5.000 Poin`), Donasi Bibit Bakau (`7.500 Poin`), Tukar ke E-Wallet (`10.000 Poin`), dan Voucher Isi Ulang Tumbler (`15.000 Poin`). Setiap penukaran menghasilkan **QR Code** yang bisa dipindai, disalin kodenya, diunduh (`.png`), serta dibuka kembali kapan saja di menu **Riwayat**.
-- **Fakta & Panduan Pilah + Kuis Edukasi**: Panduan 3 langkah (*Kosongkan, Remas, Pisahkan Tutup*) serta kuis 3 soal berhadiah bonus `+500 Poin` per jawaban benar (maksimal `1.500 Poin`, sekali klaim per akun).
+- **Fakta & Panduan Pilah + Kuis Edukasi**: Panduan 3 langkah (*Kosongkan, Remas, Pisahkan Tutup*), tabel nilai poin produk langsung dari database, serta kuis 3 soal berhadiah bonus `+500 Poin` per jawaban benar (maksimal `1.500 Poin`, sekali klaim per akun).
 
 ## Struktur Database (`db/schema.sql`)
 Tabel dibuat otomatis secara idempoten saat endpoint API pertama kali diakses, atau bisa dijalankan manual melalui `npm run db:migrate`:
@@ -26,41 +32,44 @@ Tabel dibuat otomatis secara idempoten saat endpoint API pertama kali diakses, a
 | `users` | Menyimpan akun pengguna (`id`, `name`, `email` unik, `password_hash`, `role` `user`/`admin`, `created_at`). |
 | `sessions` | Menyimpan sesi login aktif (`token_hash` SHA-256, `user_id`, `expires_at`). |
 | `wallets` | Menyimpan poin Eco-Wallet, total botol, total berat plastik, donasi bakau, dan status kuis per pengguna. |
+| `products` | Menyimpan katalog produk/jenis botol yang dapat diubah admin (`id`, `name`, `size`, `example`, `points_per_unit`, `weight_grams`, `is_active`). |
 | `transactions` | Mencatat seluruh riwayat masuk/keluar (`deposit`, `redeem`, `quiz`), kode voucher QR, dan waktu transaksi. |
 
 ## Daftar Endpoint API (`api/`)
 | Endpoint | Metode | Auth | Deskripsi |
 | --- | --- | --- | --- |
 | `/api/health` | `GET` | Publik | Memeriksa status koneksi ke database PostgreSQL. |
-| `/api/auth/register` | `POST` | Publik | Mendaftarkan akun baru, membuat wallet awal (`0 Poin`), dan memulai sesi. |
-| `/api/auth/login` | `POST` | Publik | Login umum & login admin (menggunakan `ADMIN_EMAIL` + `ADMIN_PASSWORD`). |
+| `/api/products` | `GET` | Publik | Mengembalikan daftar produk/botol aktif beserta nilai poin per botol dari database. |
+| `/api/auth/register` | `POST` | Publik | Mendaftarkan akun siswa baru, membuat wallet awal (`0 Poin`), dan memulai sesi. |
+| `/api/auth/login` | `POST` | Publik | Login siswa & login admin (menggunakan `ADMIN_EMAIL` + `ADMIN_PASSWORD`). |
 | `/api/auth/logout` | `POST` | Opsional | Menghapus sesi dari database dan membersihkan cookie. |
 | `/api/auth/me` | `GET` | Publik | Mengembalikan status login, profil akun (`role`), dan data Eco-Wallet terkini. |
-| `/api/wallet/deposit` | `POST` | Wajib | Mencatat setoran botol plastik (poin dihitung di server). |
 | `/api/wallet/redeem` | `POST` | Wajib | Menukar poin secara atomik dan menghasilkan kode voucher + payload QR server. |
 | `/api/wallet/quiz` | `POST` | Wajib | Memvalidasi jawaban kuis di server dan memberikan bonus sekali per akun. |
 | `/api/wallet/reset` | `POST` | Wajib | Mereset poin dan riwayat milik akun yang sedang login ke `0 Poin`. |
 | `/api/admin/overview` | `GET` | Admin | Statistik global, daftar seluruh akun, dan 100 transaksi terbaru. |
+| `/api/admin/award` | `POST` | Admin | Mengirim poin ke akun siswa setelah scan QR (berdasarkan produk × jumlah atau poin manual). |
+| `/api/admin/products` | `GET`/`POST` | Admin | Melihat semua produk (termasuk nonaktif) dan kelola produk (`create`, `update`, `delete`). |
 | `/api/admin/users` | `POST` | Admin | Kelola akun (`adjust_balance`, `toggle_role`, `reset_wallet`, `delete_user`). |
 
 ## Mengaktifkan Akses Khusus Admin
-Halaman login admin menggunakan **form "Masuk" yang sama** dengan pengguna umum — pembedanya adalah **email admin** dan **kata sandi khusus** yang disimpan aman sebagai *environment variable* di Vercel (tidak di-*hardcode* di kode sumber).
+Halaman login admin menggunakan **form "Masuk" yang sama** dengan siswa — pembedanya adalah **email admin** dan **kata sandi khusus** yang disimpan aman sebagai *environment variable* di Vercel (tidak di-*hardcode* di kode sumber).
 
 1. Buka **Vercel Dashboard** → proyek **`project-eco-web`** → **Settings** → **Environment Variables**.
 2. Tambahkan variabel bertipe **Sensitive**:
    - `ADMIN_PASSWORD` → kata sandi khusus admin Anda (minimal 6 karakter, disarankan kuat & unik).
    - `ADMIN_EMAIL` *(opsional)* → email khusus admin (jika tidak diisi, default-nya **`admin@ecobottle.id`**).
 3. Lakukan **Redeploy** agar variabel environment aktif.
-4. Masuk melalui tombol **Masuk** di website menggunakan `ADMIN_EMAIL` dan `ADMIN_PASSWORD`. Setelah masuk, tombol **Admin** / **Buka Panel Administrator** otomatis muncul di navbar dan kartu Eco-Wallet.
+4. Masuk melalui tombol **Masuk** di website menggunakan `ADMIN_EMAIL` dan `ADMIN_PASSWORD`. Setelah masuk, tombol **Panel Admin** / **Scan QR Siswa & Panel Admin** otomatis muncul di navbar dan kartu Eco-Wallet.
 
-> **Catatan keamanan:** Email yang ditetapkan sebagai `ADMIN_EMAIL` dicadangkan dan tidak dapat didaftarkan oleh pengguna umum melalui form "Daftar Baru". Kata sandi khusus admin juga tidak dapat digunakan untuk masuk ke akun pengguna biasa (`role = 'user'`).
+> **Catatan keamanan:** Siswa tidak dapat menambahkan poin botol sendiri (endpoint setor mandiri telah dihapus). Email yang ditetapkan sebagai `ADMIN_EMAIL` dicadangkan dan tidak dapat didaftarkan oleh pengguna umum melalui form "Daftar Baru". Kata sandi khusus admin juga tidak dapat digunakan untuk masuk ke akun siswa biasa (`role = 'user'`).
 
 ## Menghubungkan Database (Neon Postgres) di Vercel
 1. Buka **Vercel Dashboard** → pilih proyek **`project-eco-web`**.
 2. Masuk ke tab **Storage** (atau **Integrations → Neon**) lalu buat/hubungkan database **Neon Postgres** (paket *Free*).
 3. Vercel akan otomatis menambahkan variabel environment **`DATABASE_URL`** ke proyek.
 4. Lakukan **Redeploy** (atau *push* ke branch `main`) agar deployment aktif menggunakan `DATABASE_URL`.
-5. Tabel database (`users`, `sessions`, `wallets`, `transactions`) akan dibuat otomatis saat halaman pertama kali dibuka — atau jalankan `npm run db:migrate` secara manual.
+5. Tabel database (`users`, `sessions`, `wallets`, `products`, `transactions`) akan dibuat otomatis saat halaman pertama kali dibuka — atau jalankan `npm run db:migrate` secara manual.
 
 ## Menjalankan Secara Lokal
 1. Instal dependensi:

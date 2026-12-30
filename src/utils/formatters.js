@@ -42,3 +42,35 @@ export function buildVoucherQrPayload({ code, title, points, detail }) {
     info: detail || '',
   });
 }
+
+export function buildStudentQrPayload(user) {
+  return JSON.stringify({
+    app: 'EcoBottle',
+    type: 'student',
+    id: user.id,
+    name: user.name,
+  });
+}
+
+const UUID_EXTRACT_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+export function parseStudentQrPayload(rawText) {
+  if (!rawText || typeof rawText !== 'string') return null;
+  const trimmed = rawText.trim();
+  if (!trimmed) return null;
+
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed && typeof parsed.id === 'string' && UUID_EXTRACT_RE.test(parsed.id)) {
+      return { id: parsed.id, name: parsed.name || null };
+    }
+  } catch {
+    // Fallback regex extraction
+  }
+
+  const match = trimmed.match(UUID_EXTRACT_RE);
+  if (match) {
+    return { id: match[0], name: null };
+  }
+  return null;
+}

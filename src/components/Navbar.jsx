@@ -4,7 +4,7 @@ import {
   LogIn,
   LogOut,
   Menu,
-  PlusCircle,
+  QrCode,
   Recycle,
   ShieldCheck,
   UserPlus,
@@ -27,10 +27,11 @@ export default function Navbar({
   onOpenAuth,
   onOpenAdmin,
   onLogout,
-  onOpenDeposit,
+  onOpenStudentQr,
   onOpenHistory,
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const isAdmin = user?.role === 'admin';
 
   return (
     <header className="sticky top-0 z-40 border-b border-emerald-900/10 bg-white/85 backdrop-blur-md">
@@ -49,7 +50,7 @@ export default function Navbar({
               <Leaf className="h-4 w-4 text-emerald-500" />
             </span>
             <span className="text-[11px] font-medium text-slate-500">
-              Daur Ulang Cerdas &amp; Dompet Hijau
+              Program Daur Ulang Sekolah
             </span>
           </div>
         </a>
@@ -82,26 +83,25 @@ export default function Navbar({
                 <span className="tabular-nums">{formatPoints(balance)}</span>
               </button>
 
-              <button
-                type="button"
-                id="nav-deposit-btn"
-                onClick={onOpenDeposit}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-sm font-semibold text-white shadow-sm shadow-emerald-500/20 transition-all hover:bg-emerald-600 active:scale-[0.98]"
-              >
-                <PlusCircle className="h-4 w-4" />
-                Setor Botol
-              </button>
-
-              {user.role === 'admin' && (
+              {isAdmin ? (
                 <button
                   type="button"
                   id="nav-admin-btn"
                   onClick={onOpenAdmin}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-800 transition-colors hover:bg-amber-100"
-                  title="Buka Panel Administrator"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition-all hover:bg-emerald-700"
                 >
-                  <ShieldCheck className="h-4 w-4 text-amber-600" />
-                  <span className="hidden lg:inline">Admin</span>
+                  <ShieldCheck className="h-4 w-4" />
+                  Panel Admin
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  id="nav-qr-btn"
+                  onClick={onOpenStudentQr}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-sm font-semibold text-white shadow-sm shadow-emerald-500/20 transition-all hover:bg-emerald-600 active:scale-[0.98]"
+                >
+                  <QrCode className="h-4 w-4" />
+                  QR Saya
                 </button>
               )}
 
@@ -187,31 +187,32 @@ export default function Navbar({
                     <Wallet className="h-4 w-4 text-emerald-600" />
                     <span className="tabular-nums">{formatPoints(balance)}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      onOpenDeposit();
-                    }}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 py-2.5 text-sm font-semibold text-white"
-                  >
-                    <PlusCircle className="h-4 w-4" />
-                    Setor Botol
-                  </button>
+                  {isAdmin ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenAdmin();
+                      }}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white"
+                    >
+                      <ShieldCheck className="h-4 w-4" />
+                      Panel Admin
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenStudentQr();
+                      }}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 py-2.5 text-sm font-semibold text-white"
+                    >
+                      <QrCode className="h-4 w-4" />
+                      QR Saya
+                    </button>
+                  )}
                 </div>
-                {user.role === 'admin' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      onOpenAdmin();
-                    }}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100"
-                  >
-                    <ShieldCheck className="h-4 w-4 text-amber-600" />
-                    Buka Panel Admin
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => {
