@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link, NavLink } from 'react-router-dom';
 import {
   Leaf,
   LogIn,
@@ -14,10 +15,11 @@ import {
 import { formatPoints } from '../utils/formatters';
 
 const NAV_LINKS = [
-  { href: '#video-edukasi', label: 'Video Edukasi' },
-  { href: '#eco-wallet', label: 'Eco-Wallet' },
-  { href: '#panduan-daur-ulang', label: 'Panduan Pilah' },
-  { href: '#kuis-edukasi', label: 'Kuis Edukasi' },
+  { to: '/', label: 'Beranda', end: true },
+  { to: '/materi', label: 'Materi' },
+  { to: '/denah', label: 'Denah' },
+  { to: '/wallet', label: 'Eco-Wallet' },
+  { to: '/kuis', label: 'Kuis' },
 ];
 
 export default function Navbar({
@@ -36,8 +38,8 @@ export default function Navbar({
   return (
     <header className="sticky top-0 z-40 border-b border-emerald-900/10 bg-white/85 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
-        <a
-          href="#top"
+        <Link
+          to="/"
           id="nav-logo"
           className="group flex items-center gap-2.5 focus:outline-none"
         >
@@ -53,17 +55,24 @@ export default function Navbar({
               Program Daur Ulang Sekolah
             </span>
           </div>
-        </a>
+        </Link>
 
-        <nav aria-label="Navigasi Utama" className="hidden items-center gap-6 lg:flex">
+        <nav aria-label="Navigasi Utama" className="hidden items-center gap-1 lg:flex">
           {NAV_LINKS.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="text-sm font-semibold text-slate-600 transition-colors hover:text-emerald-600"
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                `rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
+                  isActive
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-emerald-600'
+                }`
+              }
             >
               {item.label}
-            </a>
+            </NavLink>
           ))}
         </nav>
 
@@ -148,24 +157,31 @@ export default function Navbar({
           onClick={() => setMobileMenuOpen((prev) => !prev)}
           aria-expanded={mobileMenuOpen}
           aria-label="Buka menu navigasi"
-          className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-700 md:hidden"
+          className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-700 lg:hidden"
         >
           {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
       {mobileMenuOpen && (
-        <div className="border-t border-slate-100 bg-white px-4 py-4 md:hidden">
-          <nav className="flex flex-col gap-2">
+        <div className="border-t border-slate-100 bg-white px-4 py-4 lg:hidden">
+          <nav className="flex flex-col gap-1.5">
             {NAV_LINKS.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
                 onClick={() => setMobileMenuOpen(false)}
-                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"
+                className={({ isActive }) =>
+                  `rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
+                    isActive
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'text-slate-700 hover:bg-emerald-50 hover:text-emerald-700'
+                  }`
+                }
               >
                 {item.label}
-              </a>
+              </NavLink>
             ))}
           </nav>
           <div className="mt-3 space-y-2.5 border-t border-slate-100 pt-3">

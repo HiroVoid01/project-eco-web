@@ -105,3 +105,17 @@ Tidak ada tombol edit publik di halaman web. Untuk mengganti video edukasi, cuku
 - `public/videos/episode-4.mp4`
 
 Judul, ringkasan, dan bab episode dapat disesuaikan di `src/data/ecoData.js`.
+
+## Struktur Halaman (Multi-Page)
+- `/` (**Beranda**) — Video edukasi utama, kartu ringkasan Eco-Wallet, dan navigasi cepat ke halaman lain.
+- `/materi` (**Materi**) — Materi lengkap **Botol Plastik (PET #1)**, **Organik**, **Non-Organik**, dan **B3**, kode resin plastik `#1–#7`, serta tabel nilai poin botol dari database.
+- `/denah` (**Denah**) — Peta interaktif titik pengumpulan sampah sekolah (**Pos Panitia QR**, **Organik**, **Non-Organik**, **Kotak B3**, dan **Kantin Tukar Voucher**).
+- `/wallet` (**Eco-Wallet**) — Alur setor botol sekolah, saldo/poin, riwayat, dan katalog penukaran barang/voucher live dari database.
+- `/kuis` (**Kuis**) — Kuis edukasi 3 soal berhadiah bonus poin.
+
+## Mengganti Gambar Denah Asli Sekolah
+Jika sekolah sudah memiliki gambar/foto denah sendiri, unggah file gambar tersebut ke GitHub di:
+- `public/images/denah-sekolah.png`
+
+Halaman `/denah` akan otomatis menampilkannya sebagai latar peta (posisi titik **A–E** dapat disesuaikan pada `MAP_POINTS` di `src/data/wasteMaterials.js`).
+

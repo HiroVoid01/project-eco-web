@@ -1,19 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Leaf, Recycle } from 'lucide-react';
 import AdminModal from './components/AdminModal';
 import AuthModal from './components/AuthModal';
-import EcoWalletCard from './components/EcoWalletCard';
-import EduQuiz from './components/EduQuiz';
 import HistoryModal from './components/HistoryModal';
 import Navbar from './components/Navbar';
-import RecyclingFacts from './components/RecyclingFacts';
 import RedeemModal from './components/RedeemModal';
 import StudentQrModal from './components/StudentQrModal';
 import ToastNotification from './components/ToastNotification';
-import VideoSection from './components/VideoSection';
 import { EMPTY_WALLET_STATE } from './data/ecoData';
+import DenahPage from './pages/DenahPage';
+import HomePage from './pages/HomePage';
+import MateriPage from './pages/MateriPage';
+import QuizPage from './pages/QuizPage';
+import WalletPage from './pages/WalletPage';
 import { apiFetch } from './utils/api';
 import { formatPoints } from './utils/formatters';
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [pathname]);
+  return null;
+}
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -221,6 +231,8 @@ export default function App() {
 
   return (
     <div id="top" className="flex min-h-screen flex-col">
+      <ScrollToTop />
+
       <Navbar
         user={user}
         balance={wallet.balance}
@@ -232,38 +244,58 @@ export default function App() {
         onOpenHistory={() => requireAuthThenOpen('history')}
       />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-14 px-4 pt-6 pb-16 sm:px-6 sm:pt-8 lg:space-y-16 lg:px-8">
-        {/* Hero Grid: Video Edukasi + Eco-Wallet Card side-by-side on desktop */}
-        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-8">
-          <div className="lg:col-span-7">
-            <VideoSection />
-          </div>
-          <div className="lg:col-span-5">
-            <EcoWalletCard
-              user={user}
-              wallet={wallet}
-              authLoading={authLoading}
-              dbConfigured={dbConfigured}
-              onOpenAuth={(mode) => setActiveModal(mode)}
-              onOpenAdmin={openAdmin}
-              onOpenStudentQr={() => requireAuthThenOpen('qr')}
-              onOpenRedeem={() => requireAuthThenOpen('redeem')}
-              onOpenHistory={() => requireAuthThenOpen('history')}
-            />
-          </div>
-        </div>
-
-        {/* Live Product Points Table + Supporting Education */}
-        <RecyclingFacts products={products} />
-
-        {/* Interactive Quiz */}
-        <EduQuiz
-          isAuthenticated={Boolean(user)}
-          quizClaimed={wallet.quizClaimed}
-          quizBestScore={wallet.quizBestScore}
-          onOpenAuth={(mode) => setActiveModal(mode)}
-          onSubmitQuiz={handleSubmitQuiz}
-        />
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-8 lg:px-8">
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <HomePage
+                user={user}
+                wallet={wallet}
+                authLoading={authLoading}
+                dbConfigured={dbConfigured}
+                rewardsCount={rewards.length}
+                onOpenAuth={(mode) => setActiveModal(mode)}
+                onOpenAdmin={openAdmin}
+                onOpenStudentQr={() => requireAuthThenOpen('qr')}
+                onOpenRedeem={() => requireAuthThenOpen('redeem')}
+                onOpenHistory={() => requireAuthThenOpen('history')}
+              />
+            }
+          />
+          <Route path="/materi" element={<MateriPage products={products} />} />
+          <Route path="/denah" element={<DenahPage />} />
+          <Route
+            path="/wallet"
+            element={
+              <WalletPage
+                user={user}
+                wallet={wallet}
+                authLoading={authLoading}
+                dbConfigured={dbConfigured}
+                rewards={rewards}
+                products={products}
+                onOpenAuth={(mode) => setActiveModal(mode)}
+                onOpenAdmin={openAdmin}
+                onOpenStudentQr={() => requireAuthThenOpen('qr')}
+                onOpenRedeem={() => requireAuthThenOpen('redeem')}
+                onOpenHistory={() => requireAuthThenOpen('history')}
+              />
+            }
+          />
+          <Route
+            path="/kuis"
+            element={
+              <QuizPage
+                user={user}
+                wallet={wallet}
+                onOpenAuth={(mode) => setActiveModal(mode)}
+                onSubmitQuiz={handleSubmitQuiz}
+              />
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </main>
 
       <footer className="border-t border-emerald-900/10 bg-white/80 backdrop-blur-sm">
@@ -283,9 +315,13 @@ export default function App() {
             </div>
           </div>
 
-          <p className="text-xs font-medium text-slate-500">
-            Data akun &amp; poin Eco-Wallet tersimpan aman di PostgreSQL (Neon).
-          </p>
+          <nav aria-label="Tautan Footer" className="flex flex-wrap items-center justify-center gap-4 text-xs font-bold text-slate-600">
+            <Link to="/" className="hover:text-emerald-700">Beranda</Link>
+            <Link to="/materi" className="hover:text-emerald-700">Materi</Link>
+            <Link to="/denah" className="hover:text-emerald-700">Denah</Link>
+            <Link to="/wallet" className="hover:text-emerald-700">Eco-Wallet</Link>
+            <Link to="/kuis" className="hover:text-emerald-700">Kuis</Link>
+          </nav>
         </div>
       </footer>
 
@@ -309,7 +345,7 @@ export default function App() {
         onSyncBalance={syncBalance}
       />
 
-      {/* Admin Panel Modal (Camera QR Scanner + Product Catalog + Users + Transactions) */}
+      {/* Admin Panel Modal */}
       <AdminModal
         isOpen={activeModal === 'admin' && user?.role === 'admin'}
         currentUserId={user?.id}
